@@ -195,11 +195,11 @@ word-break:break-word;
 /* 💎 다이아 판매 박스 (공지 배너 바로 아래 · 1줄 강조형) */
 .diamond-box{
 background:linear-gradient(135deg,#e0f2ff 0%,#ede9fe 100%);
-border:2px solid #7ab5ff;
-border-radius:20px;
+border:1.5px solid #7ab5ff;
+border-radius:18px;
 padding:11px 14px;
 margin-bottom:12px;
-box-shadow:0 6px 18px rgba(59,130,246,.16);
+box-shadow:0 3px 10px rgba(96,128,178,.08);
 }
 .diamond-head{
 display:flex;
@@ -246,26 +246,27 @@ color:var(--ink);
 white-space:pre-line;
 word-break:break-word;
 }
-.diamond-order-btn{
+button.order-btn.diamond-order-btn{
 width:auto;
-padding:9px 18px;
-border:none;
+padding:8px 18px;
+border:1.5px solid #93c5fd;
 border-radius:999px;
-background:linear-gradient(135deg,#3b82f6 0%,#2563eb 100%);
-color:#fff;
+background:#ffffff;
+color:#1d4ed8;
 font-size:14px;
 font-weight:bold;
 letter-spacing:.02em;
-box-shadow:0 4px 10px rgba(37,99,235,.28);
+box-shadow:0 2px 6px rgba(59,130,246,.12);
 flex-shrink:0;
 white-space:nowrap;
 cursor:pointer;
 }
-.diamond-order-btn:hover:not(:disabled){
-filter:brightness(1.05);
+button.order-btn.diamond-order-btn:hover:not(:disabled){
+background:#f0f7ff;
 }
-.diamond-order-btn:disabled{
+button.order-btn.diamond-order-btn:disabled{
 background:#cbd5e1;
+border-color:#cbd5e1;
 color:#64748b;
 box-shadow:none;
 cursor:not-allowed;
@@ -1508,7 +1509,7 @@ transition-duration:.01ms!important;
 <div id="diamondModal" class="modal-backdrop hidden">
 <div class="modal">
 <div class="modal-head">
-<h3>💎 다이아 구매 신청</h3>
+<h3>💎 다이아 구매</h3>
 <button id="closeDiamondModalBtn" type="button" class="modal-close">✕</button>
 </div>
 <div id="diamondModalSummary" class="modal-summary"></div>
@@ -1519,7 +1520,7 @@ transition-duration:.01ms!important;
 </div>
 <div>
 <label class="muted order-field-label" for="diamondQty">구매 수량</label>
-<span class="select-field"><select id="diamondQty"><option value="1">1</option></select></span>
+<input id="diamondQty" type="number" min="1" step="1" inputmode="numeric" value="1" placeholder="예: 100">
 </div>
 </div>
 <div class="modal-total">
@@ -2532,28 +2533,25 @@ box.classList.remove('hidden');
 }
 
 function populateDiamondQtyOptions(maxStock) {
-var sel = document.getElementById('diamondQty');
+var inp = document.getElementById('diamondQty');
 var stock = Math.max(0, parseInt(maxStock, 10) || 0);
 if (stock < 1) {
-sel.innerHTML = '<option value="0">품절</option>';
-sel.value = '0';
-sel.disabled = true;
-syncSelectButton(sel);
+inp.value = '0';
+inp.max = '0';
+inp.disabled = true;
 return;
 }
-var opts = '';
-for (var i = 1; i <= stock; i++) {
-opts += '<option value="' + i + '">' + i + '</option>';
-}
-sel.innerHTML = opts;
-sel.disabled = false;
-sel.value = '1';
-syncSelectButton(sel);
+inp.disabled = false;
+inp.min = '1';
+inp.max = String(stock);
+inp.value = '1';
 }
 
 function updateDiamondTotal() {
 var d = getDiamondConfig();
-var qty = parseInt(document.getElementById('diamondQty').value, 10) || 1;
+var raw = document.getElementById('diamondQty').value;
+var qty = parseInt(raw, 10);
+if (!qty || qty < 1) qty = 0;
 document.getElementById('diamondTotalPrice').textContent = formatPrice(d.price * qty);
 }
 
@@ -2562,14 +2560,10 @@ closePickerModal();
 playWaterDrop();
 var d = getDiamondConfig();
 if (!d.enabled || d.stock < 1 || d.price <= 0) return;
+var cleanName = (d.name || '다이아').replace(/^\s*💎\s*/, '').replace(/\s*판매\s*$/, '').trim() || '다이아';
 document.getElementById('diamondModalSummary').innerHTML =
-'<div class="modal-imgs-row single">' +
-(d.image
-? '<img class="modal-summary-img" src="' + d.image + '" alt="' + esc(d.name) + '">'
-: '<div class="modal-summary-img">💎</div>') +
-'</div>' +
 '<div style="flex:1;min-width:0">' +
-'<div class="item-tags"><div class="item-tags-left"><b>' + esc(d.name) + '</b> <span class="tag">다이아</span></div></div>' +
+'<div class="item-tags"><div class="item-tags-left"><b>💎 ' + esc(cleanName) + '</b></div></div>' +
 '<div class="muted" style="margin-top:4px">1개 <b>' + formatPrice(d.price) + '</b> · 현재 재고: <b>' + d.stock + '</b>개</div>' +
 (d.guide ? '<div class="muted" style="margin-top:6px;white-space:pre-line">' + esc(d.guide) + '</div>' : '') +
 '</div>';
@@ -2600,10 +2594,8 @@ if (enEl.value !== enVal) enEl.value = enVal;
 syncSelectButton(enEl);
 }
 
-document.getElementById('diamondQty').onchange = function() {
-syncSelectButton(this);
-updateDiamondTotal();
-};
+document.getElementById('diamondQty').oninput = updateDiamondTotal;
+document.getElementById('diamondQty').onchange = updateDiamondTotal;
 document.getElementById('diamondEnabledSelect').onchange = function() {
 syncSelectButton(this);
 };
