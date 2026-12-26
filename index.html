@@ -743,7 +743,7 @@ border-color:#d6deeb;
 color:#78869c;
 }
 
-/* 페이지네이션 바 */
+/* 페이지네이션 바: < (맨 처음) · 숫자 최대 5개 · > (맨 끝) + 페이지 직접 입력 */
 .pagination-bar{
 margin-top:16px;
 display:flex;
@@ -751,6 +751,7 @@ align-items:center;
 justify-content:center;
 gap:6px;
 flex-wrap:wrap;
+max-width:100%;
 }
 .pagination-bar:empty{
 display:none;
@@ -768,6 +769,7 @@ font-size:14px;
 display:inline-flex;
 align-items:center;
 justify-content:center;
+flex-shrink:0;
 }
 .page-btn:hover:not(:disabled){
 background:var(--blue-soft);
@@ -776,6 +778,42 @@ background:var(--blue-soft);
 background:var(--blue-mid);
 border-color:#b7d1fa;
 color:var(--ink);
+}
+.page-jump{
+display:inline-flex;
+align-items:center;
+justify-content:center;
+gap:5px;
+flex-wrap:nowrap;
+flex-shrink:0;
+max-width:100%;
+}
+.page-jump-input{
+width:58px;
+height:36px;
+padding:0 4px;
+border-radius:12px;
+background:var(--card);
+border:1.5px solid var(--line);
+color:var(--ink);
+font-size:14px;
+text-align:center;
+-webkit-appearance:textfield;
+appearance:textfield;
+}
+.page-jump-input::-webkit-outer-spin-button,
+.page-jump-input::-webkit-inner-spin-button{
+-webkit-appearance:none;
+margin:0;
+}
+.page-jump-total{
+font-size:13px;
+color:var(--muted);
+white-space:nowrap;
+}
+.page-jump-btn{
+min-width:42px;
+padding:0 10px;
 }
 .page-info{
 width:100%;
@@ -816,6 +854,57 @@ z-index:80;
 .fab-add:hover:not(:disabled){
 background:#c4dcff;
 transform:translateY(-2px) scale(1.04);
+}
+
+/* 맨 위로 버튼: 화살표만 있는 원형 플로팅 버튼 (스크롤 > 280일 때만 표시) */
+.fab-top{
+position:fixed;
+right:18px;
+bottom:calc(18px + env(safe-area-inset-bottom, 0px));
+width:46px;
+height:46px;
+padding:0;
+border-radius:999px;
+background:var(--card);
+border:1.5px solid var(--line);
+color:var(--ink);
+font-size:22px;
+line-height:1;
+display:flex;
+align-items:center;
+justify-content:center;
+box-shadow:0 6px 16px rgba(79,126,201,.22);
+z-index:70;
+}
+.fab-top.has-add{
+bottom:calc(80px + env(safe-area-inset-bottom, 0px));
+}
+.fab-top:hover:not(:disabled){
+background:var(--blue-soft);
+}
+
+/* 상품(items) 노드 도착 전 로딩 표시 */
+.items-loading{
+grid-column:1/-1;
+display:flex;
+align-items:center;
+justify-content:center;
+gap:10px;
+min-height:120px;
+color:var(--muted);
+font-size:15px;
+}
+.loading-spinner{
+width:18px;
+height:18px;
+border-radius:50%;
+border:2.5px solid var(--blue-mid);
+border-top-color:var(--blue-accent);
+animation:spin .8s linear infinite;
+flex-shrink:0;
+}
+@keyframes spin{
+to{transform:rotate(360deg)}
 }
 
 .orders{display:flex;flex-direction:column;gap:10px}
@@ -1151,6 +1240,13 @@ transition-duration:.01ms!important;
 .header-ribbon{font-size:11px;padding:2px 11px;bottom:8px}
 .modal-summary-img{height:142px}
 .select-btn{padding:9px 22px 9px 8px;font-size:14px}
+.pagination-bar{gap:5px}
+.page-btn{min-width:34px;height:34px;padding:0 8px;font-size:13px;border-radius:11px}
+.page-jump{gap:4px}
+.page-jump-input{width:52px;height:34px;font-size:13px}
+.page-jump-total{font-size:12px}
+.page-jump-btn{min-width:40px}
+.fab-top{right:14px;width:44px;height:44px;font-size:21px}
 }
 </style>
 </head>
@@ -1282,6 +1378,7 @@ transition-duration:.01ms!important;
 </div>
 
 <button id="openRegisterModalBtn" type="button" class="fab-add hidden" aria-label="아이템 등록 팝업 열기" title="아이템 등록">+</button>
+<button id="backToTopBtn" type="button" class="fab-top hidden" aria-label="맨 위로 이동" title="맨 위로">↑</button>
 
 <!-- 구매자: 내가 지불할 금액 상세 팝업 -->
 <div id="myPayDetailModal" class="modal-backdrop hidden">
@@ -1502,7 +1599,7 @@ var DEFAULT_DISCORD_WEBHOOK_URL = '';
 var ADMIN_PASS = '1016';
 var AUTH_KEY = 'pixel_shop_admin_auth_v1';
 var BUYER_NICK_KEY = 'pixel_shop_buyer_nick_v1';
-var ITEMS_PER_PAGE = 40;
+var ITEMS_PER_PAGE = 20;
 var ITEM_CATS = ['모자','머리','눈','코스튬','페이스웨어','입장식','데코','스카프','핸드헬드','날개','망토','비지','꼬리','펫알','기타','경관','누충셋'];
 var DIAMOND_ITEM_ID = 'diamond';
 
@@ -1559,8 +1656,7 @@ var activeAdminItemId = null;
 var activeBuyerDetailNick = '';
 var activePickerSelect = null;
 var activePickerBtn = null;
-var initialized = false;
-var scrollToBottomAfterRender = false;
+var itemsLoaded = false;
 
 function normalizeSaleRate(val) {
 var n = parseInt(val, 10);
@@ -1576,27 +1672,26 @@ if (!rate) return base;
 return Math.round((base * (100 - rate)) / 100);
 }
 
-function scrollPageToVeryBottom() {
-var scrollTarget = function() {
-var docHeight = Math.max(
-document.body ? document.body.scrollHeight : 0,
-document.documentElement ? document.documentElement.scrollHeight : 0
-);
-window.scrollTo({ top: docHeight, behavior: 'smooth' });
-};
-requestAnimationFrame(function() {
-scrollTarget();
-setTimeout(scrollTarget, 120);
-});
+function updateBackToTopVisibility() {
+var btn = document.getElementById('backToTopBtn');
+if (!btn) return;
+var y = (typeof window.scrollY === 'number') ? window.scrollY : (window.pageYOffset || 0);
+btn.classList.toggle('hidden', !(y > 280));
 }
 
-function goToLastPageBottom() {
-var filteredCount = getFilteredShopItems().length;
-var lastPage = Math.max(1, Math.ceil(filteredCount / ITEMS_PER_PAGE));
-currentPage = lastPage;
-scrollToBottomAfterRender = true;
-renderShop();
+function scrollToTopSmooth() {
+try {
+window.scrollTo({ top: 0, behavior: 'smooth' });
+} catch (e) {
+window.scrollTo(0, 0);
 }
+}
+
+document.getElementById('backToTopBtn').onclick = scrollToTopSmooth;
+if (window.addEventListener) {
+window.addEventListener('scroll', updateBackToTopVisibility, { passive: true });
+}
+updateBackToTopVisibility();
 
 function syncBuyerNickButton() {
 var btn = document.getElementById('buyerNickBtn');
@@ -2109,18 +2204,6 @@ function saveWebhookUrl(url) {
 return writePath('webhookUrl', String(url == null ? '' : url));
 }
 
-/* DB가 완전히 비어 있을 때 최초 1회 기본 구조를 만든다 (기존 최초 저장과 동일한 값). */
-function saveInitialData() {
-return updateRoot({
-notice: '',
-header: { color: '#eaf2ff', image: '' },
-webhookUrl: String(DEFAULT_DISCORD_WEBHOOK_URL || ''),
-diamond: { enabled: true, name: '💎 다이아 판매', price: 0, stock: 0, guide: '', image: '' }
-}).catch(function(err) {
-alertSaveFail(err);
-});
-}
-
 function upsertItemLocal(obj) {
 for (var i = 0; i < data.items.length; i++) {
 if (data.items[i].id === obj.id) { data.items[i] = obj; return; }
@@ -2222,6 +2305,8 @@ function syncAdminView() {
 document.getElementById('adminGate').classList.toggle('hidden', logged);
 document.getElementById('adminArea').classList.toggle('hidden', !logged);
 document.getElementById('openRegisterModalBtn').classList.toggle('hidden', !logged);
+var topBtn = document.getElementById('backToTopBtn');
+if (topBtn) topBtn.classList.toggle('has-add', logged);
 if (logged) {
 updateWebhookStatus();
 renderAdmin();
@@ -2688,6 +2773,35 @@ start = Math.max(1, end - size + 1);
 return { start: start, end: end };
 }
 
+function getTotalPagesForCurrentFilter() {
+var totalItems = getFilteredShopItems().length;
+return Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
+}
+
+function clampPageInput(raw, totalPages) {
+if (raw === null || raw === undefined) return null;
+var text = String(raw).trim();
+if (text === '') return null;
+var num = Number(text);
+if (isNaN(num) || !isFinite(num)) return null;
+num = Math.floor(num);
+if (num < 1) num = 1;
+if (num > totalPages) num = totalPages;
+return num;
+}
+
+function jumpToPage(raw) {
+var totalPages = getTotalPagesForCurrentFilter();
+var target = clampPageInput(raw, totalPages);
+if (target === null) return false;
+if (target !== currentPage) {
+currentPage = target;
+renderShop();
+scrollToTopSmooth();
+}
+return true;
+}
+
 function renderPagination(totalItems, totalPages) {
 var bar = document.getElementById('paginationBar');
 if (!bar) return;
@@ -2699,20 +2813,28 @@ return;
 var win = getPaginationWindow(totalPages, currentPage, 5);
 
 var html = '';
-html += '<button type="button" class="page-btn" data-page="' + Math.max(1, currentPage - 1) + '"' + (currentPage <= 1 ? ' disabled' : '') + ' aria-label="이전 페이지"><</button>';
+/* < : 맨 처음(1페이지) */
+html += '<button type="button" class="page-btn page-first" data-page="1" aria-label="맨 처음 페이지" title="맨 처음 페이지"' + (currentPage <= 1 ? ' disabled' : '') + '><</button>';
 
 if (win.start > 1) {
 html += '<span class="page-ellipsis" aria-hidden="true">…</span>';
 }
 for (var p = win.start; p <= win.end; p++) {
-html += '<button type="button" class="page-btn' + (p === currentPage ? ' active' : '') + '" data-page="' + p + '">' + p + '</button>';
+html += '<button type="button" class="page-btn' + (p === currentPage ? ' active' : '') + '" data-page="' + p + '"' + (p === currentPage ? ' aria-current="page"' : '') + '>' + p + '</button>';
 }
 if (win.end < totalPages) {
 html += '<span class="page-ellipsis" aria-hidden="true">…</span>';
 }
 
-html += '<button type="button" class="page-btn" data-page="' + Math.min(totalPages, currentPage + 1) + '"' + (currentPage >= totalPages ? ' disabled' : '') + ' aria-label="다음 페이지">></button>';
-html += '<button type="button" class="page-btn" data-last-bottom="1"' + (currentPage >= totalPages ? ' disabled' : '') + ' title="맨 끝 페이지 맨 아래로 이동">맨 끝 »</button>';
+/* > : 맨 끝(마지막 페이지) */
+html += '<button type="button" class="page-btn page-last" data-page="' + totalPages + '" aria-label="맨 끝 페이지" title="맨 끝 페이지"' + (currentPage >= totalPages ? ' disabled' : '') + '>></button>';
+
+/* 페이지 직접 입력 + 총 페이지(/ N) + 이동 */
+html += '<span class="page-jump">' +
+'<input id="pageJumpInput" class="page-jump-input" type="number" inputmode="numeric" min="1" max="' + totalPages + '" step="1" value="' + currentPage + '" placeholder="페이지" aria-label="이동할 페이지 번호">' +
+'<span class="page-jump-total">/ ' + totalPages + '</span>' +
+'<button type="button" class="page-btn page-jump-btn" data-page-jump="1" aria-label="입력한 페이지로 이동">이동</button>' +
+'</span>';
 
 var startIdx = (currentPage - 1) * ITEMS_PER_PAGE + 1;
 var endIdx = Math.min(totalItems, currentPage * ITEMS_PER_PAGE);
@@ -2756,6 +2878,13 @@ return list;
 
 function renderShop() {
 syncTabs();
+if (!itemsLoaded) {
+var loadingItemsEl = document.getElementById('items');
+if (loadingItemsEl) loadingItemsEl.innerHTML = '<div class="panel items-loading"><span class="loading-spinner" aria-hidden="true"></span><span>상품 불러오는 중…</span></div>';
+var loadingPagEl = document.getElementById('paginationBar');
+if (loadingPagEl) loadingPagEl.innerHTML = '';
+return;
+}
 var list = getFilteredShopItems();
 
 var totalItems = list.length;
@@ -2811,11 +2940,6 @@ priceBlockHtml +
 }).join('') : '<div class="panel" style="grid-column:1/-1">표시할 상품이 없어요.</div>';
 
 renderPagination(totalItems, totalPages);
-
-if (scrollToBottomAfterRender) {
-scrollToBottomAfterRender = false;
-scrollPageToVeryBottom();
-}
 }
 
 function renderOrders() {
@@ -3129,19 +3253,29 @@ document.getElementById('statusFilter').onchange = function() { syncSelectButton
 document.getElementById('sortFilter').onchange = function() { syncSelectButton(this); currentPage = 1; renderShop(); };
 
 document.getElementById('paginationBar').onclick = function(e) {
-var btn = e.target && e.target.closest ? e.target.closest('[data-page], [data-last-bottom]') : null;
+var btn = e.target && e.target.closest ? e.target.closest('[data-page], [data-page-jump]') : null;
 if (!btn || btn.disabled) return;
-if (btn.hasAttribute('data-last-bottom')) {
-goToLastPageBottom();
+if (btn.hasAttribute('data-page-jump')) {
+var jumpInput = document.getElementById('pageJumpInput');
+jumpToPage(jumpInput ? jumpInput.value : '');
 return;
 }
 var nextPage = parseInt(btn.getAttribute('data-page'), 10);
 if (!isNaN(nextPage) && nextPage !== currentPage) {
 currentPage = nextPage;
 renderShop();
-window.scrollTo({ top: 0, behavior: 'smooth' });
+scrollToTopSmooth();
 }
 };
+
+document.getElementById('paginationBar').addEventListener('keydown', function(e) {
+var t = e.target;
+if (!t || t.id !== 'pageJumpInput') return;
+if (e.key === 'Enter' || e.keyCode === 13) {
+if (e.preventDefault) e.preventDefault();
+jumpToPage(t.value);
+}
+});
 
 document.getElementById('resetSalesBtn').onclick = function() {
 if (!logged) return;
@@ -3673,46 +3807,72 @@ return;
 }
 };
 
-if (db && rootRef) {
+function subscribeNode(path, onValue) {
 try {
-rootRef.on('value', function(snap) {
-var val = snap.val();
-if (!val && !initialized) {
-initialized = true;
-saveInitialData();
-return;
+rootRef.child(path).on('value', function(snap) {
+var val = snap ? snap.val() : null;
+try {
+onValue(val);
+} catch (e) {
+console.error('DB 노드 처리 오류(' + path + '):', e);
 }
-initialized = true;
-val = val || {};
-data.items = toArray(val.items).map(function(it) {
+}, function(err) {
+console.error('DB 구독 실패(' + path + '):', err);
+});
+} catch (e) {
+console.error('DB 연결 대기(' + path + '):', e);
+}
+}
+
+/*
+ * v2: 노드별 분리 구독.
+ * - 가벼운 노드(notice, header, diamond, webhookUrl, orders, salesLog)는 도착하는 대로 즉시 각자 렌더한다.
+ * - 무거운 items 노드는 도착 전까지 itemsLoaded=false 로 "상품 불러오는 중…"을 보여주고,
+ *   도착하면 itemsLoaded=true 로 전환해 renderShop()(관리자 모드면 renderAdmin())을 실행한다.
+ * - 예전처럼 루트 전체를 한 번에 구독하지 않으며, 빈 DB로 오인한 자동 초기 저장도 제거했다.
+ *   (라이브 DB에는 이미 상품이 가득하므로 어떤 경우에도 자동으로 쓰지 않는다.)
+ */
+if (db && rootRef) {
+subscribeNode('notice', function(val) {
+data.notice = typeof val === 'string' ? val : '';
+renderNotice();
+});
+subscribeNode('header', function(val) {
+data.header = val && typeof val === 'object'
+? val
+: { color: '#eaf2ff', image: '' };
+renderHeader();
+});
+subscribeNode('diamond', function(val) {
+data.diamond = normalizeDiamond(val);
+renderDiamond();
+if (logged) updateDiamondAdminInputs();
+});
+subscribeNode('webhookUrl', function(val) {
+data.webhookUrl = typeof val === 'string' && val
+? val
+: DEFAULT_DISCORD_WEBHOOK_URL;
+updateWebhookStatus();
+});
+subscribeNode('orders', function(val) {
+data.orders = toArray(val);
+renderOrders();
+});
+subscribeNode('salesLog', function(val) {
+data.salesLog = toArray(val);
+renderSalesHistory();
+});
+subscribeNode('items', function(val) {
+data.items = toArray(val).map(function(it) {
 return Object.assign({}, it, {
 grade: normalizeGrade(it.grade),
 sale: normalizeSaleRate(it.sale)
 });
 });
-data.orders = toArray(val.orders);
-data.salesLog = toArray(val.salesLog);
-data.notice = typeof val.notice === 'string' ? val.notice : '';
-data.header = val.header && typeof val.header === 'object'
-? val.header
-: { color: '#eaf2ff', image: '' };
-data.webhookUrl = typeof val.webhookUrl === 'string' && val.webhookUrl
-? val.webhookUrl
-: DEFAULT_DISCORD_WEBHOOK_URL;
-data.diamond = normalizeDiamond(val.diamond);
-
-renderNotice();
-renderHeader();
-renderDiamond();
+itemsLoaded = true;
 renderShop();
-renderOrders();
 if (logged) renderAdmin();
-}, function(err) {
-console.error('DB 연결 실패:', err);
 });
-} catch (e) {
-console.error('DB 연결 대기:', e);
-}
 }
 
 fillCats();
@@ -3722,6 +3882,7 @@ renderHeader();
 renderDiamond();
 renderShop();
 syncAdminView();
+updateBackToTopVisibility();
 if (!buyerNick) {
 openBuyerNickModal(true);
 }
