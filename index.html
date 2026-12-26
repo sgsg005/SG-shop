@@ -925,8 +925,8 @@ gap:8px;
 animation:cardPopIn .28s ease both;
 }
 .order.mine{
-background:var(--yellow-soft);
-border-color:var(--yellow-line);
+background:#eaf4ff;
+border-color:#93c5fd;
 }
 .order-top{display:flex;gap:10px;align-items:flex-start}
 .order-thumb{
@@ -1509,7 +1509,7 @@ transition-duration:.01ms!important;
 <div id="diamondModal" class="modal-backdrop hidden">
 <div class="modal">
 <div class="modal-head">
-<h3>💎 다이아 구매</h3>
+<h3>구매 신청</h3>
 <button id="closeDiamondModalBtn" type="button" class="modal-close">✕</button>
 </div>
 <div id="diamondModalSummary" class="modal-summary"></div>
@@ -2632,10 +2632,11 @@ var totalPrice = unitPrice * qty;
 var prevStock = data.diamond ? data.diamond.stock : 0;
 var nextStock = Math.max(0, currentStock - qty);
 
+var orderCleanName = (d.name || '다이아').replace(/^\s*💎\s*/, '').replace(/\s*판매\s*$/, '').trim() || '다이아';
 var newOrder = {
 id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 7),
 itemId: DIAMOND_ITEM_ID,
-itemName: d.name,
+itemName: '💎 ' + orderCleanName,
 image: d.image || '',
 price: unitPrice,
 nick: nick,
@@ -3033,11 +3034,14 @@ controls = '<div class="order-actions">' +
 '<button type="button" class="small danger" data-buyer-cancel-id="' + esc(o.id) + '">주문 취소</button>' +
 '</div>';
 }
+var displayOrderName = o.itemId === DIAMOND_ITEM_ID
+? '💎 ' + (String(o.itemName || '다이아').replace(/^\s*💎\s*/, '').replace(/\s*판매\s*$/, '').trim() || '다이아')
+: String(o.itemName || '');
 return '<div class="order' + (isMyOrder && !logged ? ' mine' : '') + '" style="animation-delay:' + Math.min(i * 45, 320) + 'ms">' +
 '<div class="order-top">' +
 thumbHtml +
 '<div class="order-info">' +
-'<div class="order-title"><span class="wait-badge">' + esc(waitNum) + '</span> ' + esc(o.itemName) + '</div>' +
+'<div class="order-title"><span class="wait-badge">' + esc(waitNum) + '</span> ' + esc(displayOrderName) + '</div>' +
 subHtml +
 moneyHtml +
 '</div>' +
