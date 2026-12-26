@@ -1264,10 +1264,10 @@ transition-duration:.01ms!important;
 
 <div class="wrap">
 <div class="brand-bar">
-<div class="brand-title"><span class="brand-paw">🐾</span><span>설기 SHOP</span></div>
+<div id="secretAdminTrigger" class="brand-title" style="user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:default"><span class="brand-paw">🐾</span><span>설기 SHOP</span></div>
 <div class="brand-actions">
 <button id="buyerNickBtn" type="button" class="brand-admin-btn">닉네임 설정</button>
-<button id="adminModeToggleBtn" type="button" class="brand-admin-btn">관리자 모드</button>
+<button id="adminModeToggleBtn" type="button" class="brand-admin-btn hidden">관리자 모드</button>
 </div>
 </div>
 
@@ -1345,22 +1345,6 @@ transition-duration:.01ms!important;
 </div>
 
 <hr style="border:0;border-top:1px dashed var(--line);margin:20px 0">
-<h3>💎 다이아 판매 설정</h3>
-<div class="formgrid" style="margin-bottom:16px">
-<input id="diamondNameInput" class="wide" placeholder="판매 이름 (예: 💎 다이아 판매)" maxlength="40">
-<input id="diamondPriceInput" type="number" min="0" placeholder="1개당 가격 (원)">
-<input id="diamondStockInput" type="number" min="0" placeholder="재고 (0 = 품절)">
-<textarea id="diamondGuideInput" class="wide" rows="2" style="min-height:60px" placeholder="구매자에게 보여줄 안내 문구 (선택)"></textarea>
-<div class="wide diamond-admin-row">
-<span class="select-field"><select id="diamondEnabledSelect" aria-label="판매 여부">
-<option value="1">판매중</option>
-<option value="0">판매 중지</option>
-</select></span>
-<button id="saveDiamondBtn" type="button" class="primary">다이아 판매 저장</button>
-</div>
-</div>
-
-<hr style="border:0;border-top:1px dashed var(--line);margin:20px 0">
 <div class="sales-header">
 <h3>날짜별 거래 내역 및 판매 금액</h3>
 <button id="resetSalesBtn" type="button" class="small danger">내역 초기화</button>
@@ -1375,6 +1359,14 @@ transition-duration:.01ms!important;
 <button id="clearHeaderImgBtn" type="button">상단 이미지 지우기</button>
 <button id="saveHeaderBtn" type="button" class="primary">상단 이미지 적용</button>
 </div>
+
+<hr style="border:0;border-top:1px dashed var(--line);margin:20px 0">
+<div class="sales-header">
+<h3>접속한 닉네임</h3>
+<button id="resetVisitorsBtn" type="button" class="small danger">기록 초기화</button>
+</div>
+<div id="visitorsSummaryBadge" class="order-count-badge">총 0명</div>
+<div id="visitorsList" class="sales-scroll"></div>
 
 <button id="adminLogoutBtn" type="button" class="danger" style="margin-top:18px">관리자 로그아웃</button>
 </div>
@@ -1531,6 +1523,28 @@ transition-duration:.01ms!important;
 </div>
 </div>
 
+<div id="diamondAdminModal" class="modal-backdrop hidden">
+<div class="modal">
+<div class="modal-head">
+<h3>💎 다이아 설정</h3>
+<button id="closeDiamondAdminModalBtn" type="button" class="modal-close">✕</button>
+</div>
+<div class="formgrid">
+<input id="diamondNameInput" class="wide" placeholder="판매 이름 (예: 다이아)" maxlength="40">
+<input id="diamondPriceInput" type="number" min="0" placeholder="1개당 가격 (원)">
+<input id="diamondStockInput" type="number" min="0" placeholder="재고 (0 = 품절)">
+<textarea id="diamondGuideInput" class="wide" rows="2" style="min-height:60px" placeholder="구매자에게 보여줄 안내 문구 (선택)"></textarea>
+<div class="wide diamond-admin-row">
+<span class="select-field"><select id="diamondEnabledSelect" aria-label="판매 여부">
+<option value="1">판매중</option>
+<option value="0">판매 중지</option>
+</select></span>
+<button id="saveDiamondBtn" type="button" class="primary">저장하기</button>
+</div>
+</div>
+</div>
+</div>
+
 <div id="adminItemModal" class="modal-backdrop hidden">
 <div class="modal">
 <div class="modal-head">
@@ -1635,6 +1649,7 @@ console.error('Firebase 초기화 오류:', e);
 }
 
 var data = {
+visitors: {},
 items: [],
 orders: [],
 salesLog: [],
@@ -1733,9 +1748,93 @@ buyerNick = val;
 try {
 localStorage.setItem(BUYER_NICK_KEY, buyerNick);
 } catch (e) {}
+recordVisitor(buyerNick);
 syncBuyerNickButton();
 closeBuyerNickModal();
 renderOrders();
+}
+
+function visitorKeyFromNick(nick) {
+return String(nick || '').trim().replace(/[.#$\[\]\/]/g, function(ch) {
+return '_' + ch.charCodeAt(0).toString(16) + '_';
+}).slice(0, 120);
+}
+
+var visitorRecordedOnce = false;
+function recordVisitor(nick) {
+if (!db || !rootRef) return;
+var clean = String(nick || '').trim();
+if (!clean) return;
+var key = visitorKeyFromNick(clean);
+if (!key) return;
+try {
+var now = new Date();
+var ts = now.getTime();
+var stamp = formatStamp(now);
+var vRef = rootRef.child('visitors').child(key);
+vRef.once('value', function(snap) {
+var cur = snap && typeof snap.val === 'function' ? snap.val() : null;
+var nextCount = cur && Number(cur.count) ? Number(cur.count) + 1 : 1;
+var firstSeen = cur && Number(cur.firstSeen) ? Number(cur.firstSeen) : ts;
+vRef.update({
+nick: clean,
+firstSeen: firstSeen,
+lastSeen: ts,
+lastTime: stamp,
+count: nextCount
+}).catch(function() {});
+}, function() {});
+} catch (e) {}
+}
+
+function renderVisitors() {
+var badge = document.getElementById('visitorsSummaryBadge');
+var listEl = document.getElementById('visitorsList');
+if (!badge || !listEl) return;
+if (!logged) {
+listEl.innerHTML = '';
+return;
+}
+var obj = data.visitors && typeof data.visitors === 'object' ? data.visitors : {};
+var rows = Object.keys(obj).map(function(k) { return obj[k]; })
+.filter(function(v) { return v && v.nick; })
+.sort(function(a, b) { return (Number(b.lastSeen) || 0) - (Number(a.lastSeen) || 0); });
+badge.textContent = '총 ' + rows.length + '명';
+if (!rows.length) {
+listEl.innerHTML = '<div class="muted" style="padding:8px 2px">아직 접속 기록이 없어요.</div>';
+return;
+}
+listEl.innerHTML = rows.map(function(v) {
+var tText = v.lastTime || (v.lastSeen ? formatStamp(v.lastSeen) : '-');
+var cnt = Number(v.count) || 1;
+return '<div class="order" style="padding:9px 11px;gap:4px">' +
+'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+'<b>' + esc(v.nick) + '</b>' +
+'<span class="tag ok">' + cnt + '회</span>' +
+'</div>' +
+'<div class="muted" style="font-size:12px">최근 접속 ' + esc(tText) + '</div>' +
+'</div>';
+}).join('');
+}
+
+var resetVisitorsBtnEl = document.getElementById('resetVisitorsBtn');
+if (resetVisitorsBtnEl) {
+resetVisitorsBtnEl.onclick = function() {
+if (!logged || isSaving || !rootRef) return;
+if (!confirm('접속한 닉네임 기록을 모두 지울까요?')) return;
+var prevVisitors = data.visitors;
+runSave(this, '초기화 중...', function() {
+return rootRef.child('visitors').remove();
+}, function() {
+data.visitors = {};
+renderVisitors();
+alert('접속 기록을 초기화했어요.');
+}, function(err) {
+data.visitors = prevVisitors;
+renderVisitors();
+alertSaveFail(err);
+});
+};
 }
 
 document.getElementById('buyerNickBtn').onclick = function() {
@@ -2311,6 +2410,8 @@ function syncAdminView() {
 document.getElementById('adminGate').classList.toggle('hidden', logged);
 document.getElementById('adminArea').classList.toggle('hidden', !logged);
 document.getElementById('openRegisterModalBtn').classList.toggle('hidden', !logged);
+var adminToggleBtn = document.getElementById('adminModeToggleBtn');
+if (adminToggleBtn) adminToggleBtn.classList.toggle('hidden', !logged);
 var topBtn = document.getElementById('backToTopBtn');
 if (topBtn) topBtn.classList.toggle('has-add', logged);
 if (logged) {
@@ -2505,7 +2606,7 @@ function renderDiamond() {
 var box = document.getElementById('diamondBox');
 if (!box) return;
 var d = getDiamondConfig();
-if (!d.enabled) {
+if (!d.enabled && !logged) {
 box.classList.add('hidden');
 box.innerHTML = '';
 return;
@@ -2577,6 +2678,18 @@ function closeDiamondModal() {
 document.getElementById('diamondModal').classList.add('hidden');
 }
 
+function openDiamondAdminModal() {
+if (!logged) return;
+closePickerModal();
+playWaterDrop();
+updateDiamondAdminInputs();
+document.getElementById('diamondAdminModal').classList.remove('hidden');
+}
+
+function closeDiamondAdminModal() {
+document.getElementById('diamondAdminModal').classList.add('hidden');
+}
+
 function updateDiamondAdminInputs() {
 var d = getDiamondConfig();
 var nameEl = document.getElementById('diamondNameInput');
@@ -2602,6 +2715,10 @@ syncSelectButton(this);
 document.getElementById('closeDiamondModalBtn').onclick = closeDiamondModal;
 document.getElementById('diamondModal').onclick = function(e) {
 if (e.target === this) closeDiamondModal();
+};
+document.getElementById('closeDiamondAdminModalBtn').onclick = closeDiamondAdminModal;
+document.getElementById('diamondAdminModal').onclick = function(e) {
+if (e.target === this) closeDiamondAdminModal();
 };
 
 document.getElementById('diamondSubmitBtn').onclick = function() {
@@ -2699,7 +2816,8 @@ return saveDiamond(nextDiamond);
 data.diamond = nextDiamond;
 updateDiamondAdminInputs();
 renderDiamond();
-alert('다이아 판매 설정이 저장됐어요!');
+closeDiamondAdminModal();
+alert('다이아 설정이 저장됐어요!');
 }, function(err) {
 data.diamond = prevDiamond;
 updateDiamondAdminInputs();
@@ -3120,6 +3238,7 @@ if (!logged) return;
 renderNotice();
 renderHeader();
 renderSalesHistory();
+renderVisitors();
 updateWebhookStatus();
 updateDiamondAdminInputs();
 }
@@ -3242,6 +3361,27 @@ document.getElementById('adminModeToggleBtn').onclick = function() {
 if (currentView === 'admin') setView('shop', currentType, false);
 else setView('admin');
 };
+
+(function() {
+var secretTrigger = document.getElementById('secretAdminTrigger');
+if (!secretTrigger) return;
+var tapCount = 0;
+var tapTimer = null;
+secretTrigger.addEventListener('click', function() {
+tapCount += 1;
+if (tapTimer) clearTimeout(tapTimer);
+if (tapCount >= 5) {
+tapCount = 0;
+tapTimer = null;
+setView('admin');
+return;
+}
+tapTimer = setTimeout(function() {
+tapCount = 0;
+tapTimer = null;
+}, 2500);
+});
+})();
 
 document.getElementById('search').oninput = function() { currentPage = 1; renderShop(); };
 document.getElementById('categoryFilter').onchange = function() { syncSelectButton(this); currentPage = 1; renderShop(); };
@@ -3657,7 +3797,7 @@ return;
 }
 var diamondAdminBtn = t && t.closest ? t.closest('[data-diamond-admin]') : null;
 if (diamondAdminBtn) {
-if (!diamondAdminBtn.disabled) setView('admin');
+if (!diamondAdminBtn.disabled) openDiamondAdminModal();
 return;
 }
 var orderCard = t && t.closest ? t.closest('[data-order-id]') : null;
@@ -3859,6 +3999,10 @@ subscribeNode('salesLog', function(val) {
 data.salesLog = toArray(val);
 renderSalesHistory();
 });
+subscribeNode('visitors', function(val) {
+data.visitors = val && typeof val === 'object' ? val : {};
+if (logged) renderVisitors();
+});
 subscribeNode('items', function(val) {
 data.items = toArray(val).map(function(it) {
 return Object.assign({}, it, {
@@ -3879,9 +4023,13 @@ renderHeader();
 renderDiamond();
 renderShop();
 syncAdminView();
+if (logged) renderVisitors();
 updateBackToTopVisibility();
 if (!buyerNick) {
 openBuyerNickModal(true);
+} else if (!visitorRecordedOnce) {
+visitorRecordedOnce = true;
+recordVisitor(buyerNick);
 }
 })();
 </script>
