@@ -192,52 +192,53 @@ white-space:pre-wrap;
 word-break:break-word;
 }
 
-/* 💎 다이아 판매 박스 (공지 배너 바로 아래) */
+/* 💎 다이아 판매 박스 (공지 배너 바로 아래 · 1줄 강조형) */
 .diamond-box{
-background:linear-gradient(135deg,#f4f9ff 0%,#eaf4ff 100%);
-border:1.5px solid #cfe0fa;
+background:linear-gradient(135deg,#e0f2ff 0%,#ede9fe 100%);
+border:2px solid #7ab5ff;
 border-radius:20px;
-padding:12px 14px;
+padding:11px 14px;
 margin-bottom:12px;
-box-shadow:0 3px 10px rgba(96,128,178,.08);
+box-shadow:0 6px 18px rgba(59,130,246,.16);
 }
 .diamond-head{
 display:flex;
 align-items:center;
 justify-content:space-between;
-gap:8px;
-flex-wrap:wrap;
+gap:10px;
+flex-wrap:nowrap;
 }
 .diamond-title{
 display:flex;
 align-items:center;
 gap:6px;
 font-size:15px;
-color:var(--ink);
+font-weight:bold;
+color:#1e3a5f;
 min-width:0;
 flex-wrap:wrap;
 }
 .diamond-emoji{
 display:inline-block;
+font-size:18px;
+line-height:1;
 animation:pawWiggle 2.8s ease-in-out infinite;
 transform-origin:center bottom;
 }
 .diamond-price{
-font-size:15px;
+font-size:16px;
 font-weight:bold;
-color:#4f7ec9;
+color:#1d4ed8;
 white-space:nowrap;
 }
-.diamond-unit{
-font-size:12px;
-font-weight:normal;
-color:var(--muted);
+.diamond-stock-tag{
+white-space:nowrap;
 }
 .diamond-guide{
 margin-top:8px;
 padding:8px 10px;
-background:rgba(255,255,255,.75);
-border:1.5px dashed #cfe0fa;
+background:rgba(255,255,255,.78);
+border:1.5px dashed #93c5fd;
 border-radius:14px;
 font-size:13px;
 line-height:1.45;
@@ -245,25 +246,29 @@ color:var(--ink);
 white-space:pre-line;
 word-break:break-word;
 }
-.diamond-foot{
-margin-top:10px;
-display:flex;
-align-items:center;
-justify-content:space-between;
-gap:8px;
-flex-wrap:wrap;
-}
-.diamond-note{
-flex:1;
-min-width:130px;
-}
 .diamond-order-btn{
 width:auto;
-padding:8px 14px;
-border-radius:14px;
+padding:9px 18px;
+border:none;
+border-radius:999px;
+background:linear-gradient(135deg,#3b82f6 0%,#2563eb 100%);
+color:#fff;
 font-size:14px;
+font-weight:bold;
+letter-spacing:.02em;
+box-shadow:0 4px 10px rgba(37,99,235,.28);
 flex-shrink:0;
 white-space:nowrap;
+cursor:pointer;
+}
+.diamond-order-btn:hover:not(:disabled){
+filter:brightness(1.05);
+}
+.diamond-order-btn:disabled{
+background:#cbd5e1;
+color:#64748b;
+box-shadow:none;
+cursor:not-allowed;
 }
 .diamond-admin-row{
 display:flex;
@@ -1599,7 +1604,7 @@ var DEFAULT_DISCORD_WEBHOOK_URL = '';
 var ADMIN_PASS = '1016';
 var AUTH_KEY = 'pixel_shop_admin_auth_v1';
 var BUYER_NICK_KEY = 'pixel_shop_buyer_nick_v1';
-var ITEMS_PER_PAGE = 20;
+var ITEMS_PER_PAGE = 40;
 var ITEM_CATS = ['모자','머리','눈','코스튬','페이스웨어','입장식','데코','스카프','핸드헬드','날개','망토','비지','꼬리','펫알','기타','경관','누충셋'];
 var DIAMOND_ITEM_ID = 'diamond';
 
@@ -2507,26 +2512,22 @@ return;
 var soldOut = d.stock < 1;
 var ready = d.price > 0 && !soldOut;
 var statusTag = soldOut
-? '<span class="tag sold">품절</span>'
-: '<span class="tag ok">재고 ' + d.stock + '개</span>';
-var btnLabel = logged ? '관리자 모드에서 설정' : (soldOut ? '품절' : (d.price > 0 ? '구매 신청' : '판매 준비 중'));
+? '<span class="tag sold diamond-stock-tag">품절</span>'
+: '<span class="tag ok diamond-stock-tag">' + d.stock + '개</span>';
+var btnLabel = logged ? '설정' : (soldOut ? '품절' : (d.price > 0 ? '구매' : '준비 중'));
 var btnAttrs = logged
 ? ' data-diamond-admin="1"'
 : (ready ? ' data-diamond-order="1"' : ' disabled');
-var noteText = d.price > 0
-? '1개 ' + formatPrice(d.price) + ' · ' + (soldOut ? '품절' : '남은 수량 ' + d.stock + '개')
-: '관리자 모드에서 가격과 재고를 설정하면 판매가 시작돼요.';
-var titleText = d.name.replace(/^\s*💎\s*/, '') || d.name;
+var titleText = (d.name || '다이아').replace(/^\s*💎\s*/, '').replace(/\s*판매\s*$/, '').trim() || '다이아';
+var priceHtml = d.price > 0
+? '<span class="diamond-price">' + formatPrice(d.price) + '</span>'
+: '<span class="diamond-price">가격 미설정</span>';
 box.innerHTML =
 '<div class="diamond-head">' +
-'<div class="diamond-title"><span class="diamond-emoji">💎</span><span>' + esc(titleText) + '</span>' + statusTag + '</div>' +
-'<span class="diamond-price">' + (d.price > 0 ? formatPrice(d.price) + '<span class="diamond-unit"> / 1개</span>' : '<span class="diamond-unit">가격 미설정</span>') + '</span>' +
-'</div>' +
-(d.guide ? '<div class="diamond-guide">' + esc(d.guide) + '</div>' : '') +
-'<div class="diamond-foot">' +
-'<span class="muted diamond-note">' + noteText + '</span>' +
+'<div class="diamond-title"><span class="diamond-emoji">💎</span><span>' + esc(titleText) + '</span>' + statusTag + priceHtml + '</div>' +
 '<button type="button" class="order-btn diamond-order-btn"' + btnAttrs + '>' + btnLabel + '</button>' +
-'</div>';
+'</div>' +
+(d.guide ? '<div class="diamond-guide">' + esc(d.guide) + '</div>' : '');
 box.classList.remove('hidden');
 }
 
