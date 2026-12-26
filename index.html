@@ -403,6 +403,7 @@ background:#fcfdff;
 color:var(--ink);
 }
 input,select,textarea{width:100%;min-width:0}
+input[type="checkbox"]{width:auto;min-width:0;padding:0;border-radius:4px;flex-shrink:0}
 textarea{
 resize:vertical;
 min-height:96px;
@@ -1115,6 +1116,12 @@ gap:8px;
 .modal-imgs-row.single{
 grid-template-columns:1fr;
 }
+.modal-imgs-row.lazy-pending{
+position:relative;
+}
+.modal-imgs-row.lazy-pending .modal-summary-img{
+grid-area:1 / 1;
+}
 .modal-summary-img{
 width:100%;
 height:164px;
@@ -1324,12 +1331,21 @@ transition-duration:.01ms!important;
 <div class="panel">
 <h2>관리자 모드</h2>
 <div id="adminGate">
-<div class="flex">
-<input id="adminPass" type="password" placeholder="관리자 비밀번호">
-<button id="adminLoginBtn" type="button" class="primary">로그인</button>
+<div class="formgrid">
+<input id="adminEmail" type="email" class="wide" placeholder="관리자 이메일" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false">
+<input id="adminPass" type="password" class="wide" placeholder="관리자 비밀번호" autocomplete="current-password">
+<button id="adminLoginBtn" type="button" class="primary wide">로그인</button>
 </div>
+<div class="muted" style="margin-top:8px;font-size:13px">Firebase 관리자 계정(이메일·비밀번호)으로 로그인해 주세요.</div>
 </div>
 <div id="adminArea" class="hidden">
+<div class="sales-header">
+<h3>상품 사진 분리 (DB 용량 절약)</h3>
+<button id="migrateImagesBtn" type="button" class="small primary">기존 사진 분리하기</button>
+</div>
+<div id="migrateImagesStatus" class="muted" style="margin-bottom:16px">기존 상품(items)에 들어 있는 큰 사진을 itemImages로 옮겨요. Firebase 사용량이 초기화된 뒤에 누르는 걸 추천해요.</div>
+<hr style="border:0;border-top:1px dashed var(--line);margin:20px 0">
+
 <h3>💬 디스코드 웹훅 주문 알림</h3>
 <div class="formgrid" style="margin-bottom:16px">
 <input id="webhookInput" class="wide" placeholder="디스코드 웹훅 URL (https://discord.com/api/webhooks/...)">
@@ -1593,6 +1609,7 @@ transition-duration:.01ms!important;
 <div class="wide">
 <label class="muted" for="editImage">카드 썸네일 이미지 변경 (선택)</label>
 <input id="editImage" type="file" accept="image/">
+<label class="muted" style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px"><input id="editRemoveImage" type="checkbox"> 등록된 카드 썸네일 사진 삭제</label>
 </div>
 <div class="wide">
 <label class="muted" for="editModalImage">구매 신청 모달 전용 사진 변경 (선택)</label>
@@ -1613,11 +1630,12 @@ transition-duration:.01ms!important;
 
 <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-auth-compat.js"></script>
 <script>
 (function(){
 var DEFAULT_DISCORD_WEBHOOK_URL = '';
-var ADMIN_PASS = '1016';
-var AUTH_KEY = 'pixel_shop_admin_auth_v1';
+/* 관리자 UID: Firebase Authentication 사용자 중 이 UID 인 계정만 관리자로 인정한다. */
+var ADMIN_UID = 'iy62usUKL3cccY53jjrrDCZtDBG2';
 var BUYER_NICK_KEY = 'pixel_shop_buyer_nick_v1';
 var ITEMS_PER_PAGE = 40;
 var ITEM_CATS = ['모자','머리','눈','코스튬','페이스웨어','입장식','데코','스카프','핸드헬드','날개','망토','비지','꼬리','펫알','기타','경관','누충셋'];
@@ -1636,6 +1654,7 @@ measurementId: "G-KW2HN33PN7"
 
 var db = null;
 var rootRef = null;
+var auth = null;
 try {
 if (window.firebase && firebase.apps && !firebase.apps.length) {
 firebase.initializeApp(firebaseConfig);
@@ -1643,6 +1662,9 @@ firebase.initializeApp(firebaseConfig);
 if (window.firebase && firebase.database) {
 db = firebase.database();
 rootRef = db.ref('pixel_shop_v1');
+}
+if (window.firebase && firebase.auth) {
+auth = firebase.auth();
 }
 } catch (e) {
 console.error('Firebase 초기화 오류:', e);
@@ -1659,10 +1681,8 @@ webhookUrl: DEFAULT_DISCORD_WEBHOOK_URL,
 diamond: { enabled: true, name: '💎 다이아 판매', price: 0, stock: 0, guide: '', image: '' }
 };
 
+/* 로그인 상태는 Firebase Authentication(onAuthStateChanged)만 결정한다. */
 var logged = false;
-try {
-logged = sessionStorage.getItem(AUTH_KEY) === '1';
-} catch (e) {}
 
 var buyerNick = '';
 try {
@@ -1678,6 +1698,8 @@ var activeBuyerDetailNick = '';
 var activePickerSelect = null;
 var activePickerBtn = null;
 var itemsLoaded = false;
+var imageCache = {};
+var imageLoading = {};
 
 function normalizeSaleRate(val) {
 var n = parseInt(val, 10);
@@ -1772,18 +1794,15 @@ var now = new Date();
 var ts = now.getTime();
 var stamp = formatStamp(now);
 var vRef = rootRef.child('visitors').child(key);
-vRef.once('value', function(snap) {
-var cur = snap && typeof snap.val === 'function' ? snap.val() : null;
-var nextCount = cur && Number(cur.count) ? Number(cur.count) + 1 : 1;
-var firstSeen = cur && Number(cur.firstSeen) ? Number(cur.firstSeen) : ts;
-vRef.update({
+/* DB 규칙상 visitors 읽기는 관리자 전용이므로 방문자는 읽지 않고 쓰기만 한다.
+   방문 이력은 visits/<방문키> 에 한 줄씩 덧붙이고, 관리자 화면에서 개수를 센다. */
+var visitUpdate = {
 nick: clean,
-firstSeen: firstSeen,
 lastSeen: ts,
-lastTime: stamp,
-count: nextCount
-}).catch(function() {});
-}, function() {});
+lastTime: stamp
+};
+visitUpdate['visits/' + ts + '_' + Math.random().toString(36).slice(2, 7)] = ts;
+withDbTimeout(vRef.update(visitUpdate)).catch(function() {});
 } catch (e) {}
 }
 
@@ -1793,6 +1812,7 @@ var listEl = document.getElementById('visitorsList');
 if (!badge || !listEl) return;
 if (!logged) {
 listEl.innerHTML = '';
+badge.textContent = '총 0명';
 return;
 }
 var obj = data.visitors && typeof data.visitors === 'object' ? data.visitors : {};
@@ -1806,7 +1826,8 @@ return;
 }
 listEl.innerHTML = rows.map(function(v) {
 var tText = v.lastTime || (v.lastSeen ? formatStamp(v.lastSeen) : '-');
-var cnt = Number(v.count) || 1;
+var visitCount = (v.visits && typeof v.visits === 'object') ? Object.keys(v.visits).length : 0;
+var cnt = Math.max(visitCount, Number(v.count) || 0) || 1;
 return '<div class="order" style="padding:9px 11px;gap:4px">' +
 '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
 '<b>' + esc(v.nick) + '</b>' +
@@ -2277,14 +2298,171 @@ return Promise.reject(e);
 }
 
 /* 경로별 부분 저장: 기존의 전체 덮어쓰기 방식을 대체한다. 데이터 스키마는 기존과 동일. */
-function saveItem(item) {
+/* 상품 저장: 사진(Data URL)은 itemImages/{id} 로 분리하고 items/{id} 에는 hasImage 만 남긴다.
+   - 새 사진이 있으면 새 사진, 없으면 removeImage ? '' : 기존 사진(미분리 인라인 사진 포함)을 itemImages 로 옮긴다.
+   - 무거운 Data URL 을 items/{id}/image 에 중복 저장하지 않는다. */
+function saveItemRecord(item, newImageDataUrl, removeImage) {
 if (!item || !item.id) return Promise.reject(new Error('상품 정보를 찾을 수 없어요.'));
-return writePath('items/' + item.id, stripUndefined(item));
+var hasCached = Object.prototype.hasOwnProperty.call(imageCache, item.id);
+var prevImg = (typeof item.image === 'string' && item.image) ? item.image : (imageCache[item.id] || '');
+var img = newImageDataUrl ? newImageDataUrl : (removeImage ? '' : prevImg);
+var payload = Object.assign({}, item);
+delete payload.image;
+/* 사진이 분리돼 있는데 아직 화면에 안 불러와진 상태(imageCache 없음)에서 사진을 건드리지 않으면
+   기존 itemImages 를 지우지 않고 그대로 둔다. */
+var keepUnloaded = !newImageDataUrl && !removeImage && !prevImg && !hasCached && !!item.hasImage;
+payload.hasImage = keepUnloaded ? true : !!img;
+var updates = {};
+updates['items/' + item.id] = stripUndefined(payload);
+if (!keepUnloaded) updates['itemImages/' + item.id] = img ? img : null;
+/* 저장 직후 items 구독이 로컬 반영으로 다시 그릴 때 itemImages를 불필요하게 읽지 않도록 먼저 캐시를 맞춰 둔다. */
+var prevCache = imageCache[item.id];
+if (!keepUnloaded) {
+if (img) imageCache[item.id] = img;
+else delete imageCache[item.id];
+}
+return updateRoot(updates).then(function() {
+delete imageLoading[item.id];
+return payload;
+}, function(err) {
+if (hasCached) imageCache[item.id] = prevCache;
+else delete imageCache[item.id];
+throw err;
+});
 }
 
 function deleteItemById(id) {
 if (!id) return Promise.reject(new Error('삭제할 상품을 찾을 수 없어요.'));
-return removePath('items/' + id);
+var updates = {};
+updates['items/' + id] = null;
+updates['itemImages/' + id] = null;
+return updateRoot(updates);
+}
+
+/* ===== itemImages 사진 분리 (하위 호환: 기존 it.image 가 있으면 그대로 사용) =====
+ * - items/{id}.image 가 있으면 바로 사용(미분리 상품).
+ * - 없고 hasImage === true 면 현재 화면에 보이는 상품만 itemImages/{id} 에서 once('value') 로 비동기 로드 → imageCache 저장. */
+function safeImgKey(id) {
+return String(id == null ? '' : id).replace(/[^A-Za-z0-9_-]/g, '_');
+}
+
+function getItemImageSync(item) {
+if (!item) return '';
+if (item.image) return item.image;
+if (item.hasImage && imageCache[item.id]) return imageCache[item.id];
+return '';
+}
+
+function buildItemCardImageHtml(item) {
+var name = esc(item.name);
+if (item.image) {
+return '<img src="' + item.image + '" alt="' + name + '"><div class="placeholder" style="display:none">🎁</div>';
+}
+if (item.hasImage) {
+if (imageCache[item.id]) {
+return '<img src="' + imageCache[item.id] + '" alt="' + name + '"><div class="placeholder" style="display:none">🎁</div>';
+}
+if (Object.prototype.hasOwnProperty.call(imageCache, item.id)) {
+/* itemImages에 사진이 없던 상품(빈 캐시)은 placeholder만 */
+return '<div class="placeholder">🎁</div>';
+}
+var key = safeImgKey(item.id);
+return '<img id="itemImgLazy_' + key + '" class="item-img-lazy hidden" data-img-id="' + key + '" data-ph-id="itemPhLazy_' + key + '" alt="' + name + '">' +
+'<div class="placeholder" id="itemPhLazy_' + key + '">🎁</div>';
+}
+return '<div class="placeholder">🎁</div>';
+}
+
+function loadItemImage(itemId) {
+if (!itemId || Object.prototype.hasOwnProperty.call(imageCache, itemId) || imageLoading[itemId]) return;
+if (!rootRef) return;
+imageLoading[itemId] = true;
+var p;
+try {
+p = rootRef.child('itemImages').child(itemId).once('value');
+} catch (e) {
+imageLoading[itemId] = false;
+return;
+}
+if (!p || typeof p.then !== 'function') { imageLoading[itemId] = false; return; }
+p.then(function(snap) {
+imageLoading[itemId] = false;
+var val = snap && typeof snap.val === 'function' ? snap.val() : null;
+var dataUrl = typeof val === 'string' ? val : (val && typeof val.image === 'string' ? val.image : '');
+if (!dataUrl) { imageCache[itemId] = ''; return; }
+imageCache[itemId] = dataUrl;
+applyLoadedItemImage(itemId, dataUrl);
+}, function(err) {
+imageLoading[itemId] = false;
+console.error('상품 사진 불러오기 실패(' + itemId + '):', err);
+});
+}
+
+function schedulePageImageLoads(pageList) {
+if (!pageList || !pageList.length) return;
+for (var i = 0; i < pageList.length; i++) {
+var it = pageList[i];
+if (!it || !it.id) continue;
+if (it.image || !it.hasImage || Object.prototype.hasOwnProperty.call(imageCache, it.id)) continue;
+loadItemImage(it.id);
+}
+}
+
+function fillLazyImageEl(imgEl, dataUrl) {
+if (!imgEl) return;
+try {
+imgEl.setAttribute('src', dataUrl);
+imgEl.src = dataUrl;
+if (imgEl.classList && imgEl.classList.remove) imgEl.classList.remove('hidden');
+if (imgEl.style) imgEl.style.display = '';
+var phId = imgEl.getAttribute ? imgEl.getAttribute('data-ph-id') : '';
+if (phId) {
+var ph = document.getElementById(phId);
+if (ph && ph.style) ph.style.display = 'none';
+}
+} catch (e) {}
+}
+
+function applyLoadedItemImage(itemId, dataUrl) {
+var key = safeImgKey(itemId);
+try {
+var byId = document.getElementById('itemImgLazy_' + key);
+if (byId) fillLazyImageEl(byId, dataUrl);
+} catch (e) {}
+try {
+if (document.querySelectorAll) {
+var nodes = document.querySelectorAll('[data-img-id="' + key + '"]');
+for (var i = 0; i < nodes.length; i++) fillLazyImageEl(nodes[i], dataUrl);
+}
+} catch (e) {}
+}
+
+function buildOrderModalImgsHtml(item) {
+var name = esc(item.name);
+var thumb = getItemImageSync(item);
+var modalSrc = item.modalImage || '';
+if (thumb && modalSrc) {
+return '<div class="modal-imgs-row">' +
+'<img class="modal-summary-img" src="' + thumb + '" alt="' + name + ' 썸네일">' +
+'<img class="modal-summary-img" src="' + modalSrc + '" alt="' + name + ' 모달 사진">' +
+'</div>';
+}
+if (thumb || modalSrc) {
+var singleSrc = thumb || modalSrc;
+return '<div class="modal-imgs-row single">' +
+'<img class="modal-summary-img" src="' + singleSrc + '" alt="' + name + '">' +
+'</div>';
+}
+if (item.hasImage) {
+var key = safeImgKey(item.id);
+return '<div class="modal-imgs-row single lazy-pending">' +
+'<img id="orderModalImgLazy" class="modal-summary-img hidden" data-img-id="' + key + '" data-ph-id="orderModalImgPh" alt="' + name + '">' +
+'<div class="modal-summary-img" id="orderModalImgPh">🎁</div>' +
+'</div>';
+}
+return '<div class="modal-imgs-row single">' +
+'<div class="modal-summary-img">🎁</div>' +
+'</div>';
 }
 
 function saveOrder(order) {
@@ -2391,19 +2569,21 @@ body: JSON.stringify(payload)
 } catch (e) {}
 }
 
-function setLogged(val) {
-logged = !!val;
-try {
-if (logged) sessionStorage.setItem(AUTH_KEY, '1');
-else sessionStorage.removeItem(AUTH_KEY);
-} catch (e) {}
-if (!logged) {
+/* Firebase Authentication 상태 반영: 이 UID 의 관리자만 logged=true */
+function applyAuthState(user) {
+var isAdmin = !!(user && user.uid === ADMIN_UID);
+var wasLogged = logged;
+logged = isAdmin;
+if (logged) {
+closeMyPayDetailModal();
+if (!wasLogged) startVisitorsSubscription();
+} else {
 closeRegisterModal();
 closeBuyerDetailModal();
-} else {
-closeMyPayDetailModal();
+stopVisitorsSubscription();
 }
 syncAdminView();
+if (logged) renderVisitors();
 }
 
 function syncAdminView() {
@@ -3014,9 +3194,7 @@ var gradeClass = getGradeBadgeClass(itemGrade);
 var saleRate = normalizeSaleRate(x.sale);
 var basePrice = Math.max(0, Number(x.price) || 0);
 var finalPrice = getEffectiveUnitPrice(x);
-var imgHtml = x.image
-? '<img src="' + x.image + '" alt="' + esc(x.name) + '"><div class="placeholder" style="display:none">🎁</div>'
-: '<div class="placeholder">🎁</div>';
+var imgHtml = buildItemCardImageHtml(x);
 var clickable = logged || !isSoldOut;
 var delayStyle = ' style="animation-delay:' + Math.min(idx * 35, 320) + 'ms"';
 var priceBlockHtml = saleRate
@@ -3050,6 +3228,9 @@ priceBlockHtml +
 '</div>' +
 '</article>';
 }).join('') : '<div class="panel" style="grid-column:1/-1">표시할 상품이 없어요.</div>';
+
+/* 현재 페이지에 보이는 상품 중 사진이 분리(itemImages)된 상품만 지연 로드한다. */
+schedulePageImageLoads(pageList);
 
 renderPagination(totalItems, totalPages);
 }
@@ -3128,7 +3309,8 @@ document.getElementById('publicOrders').innerHTML = pendingList.length ? pending
 var waitNum = String(i + 1);
 var isMyOrder = !!(buyerNick && o.nick === buyerNick);
 var item = findItem(o.itemId);
-var imgSrc = o.image || (item ? item.image : '');
+var imgSrc = o.image || getItemImageSync(item);
+if (!imgSrc && item && item.hasImage) loadItemImage(item.id);
 var unitPrice = Number(o.price != null ? o.price : (item ? getEffectiveUnitPrice(item) : 0)) || 0;
 var totalPrice = unitPrice * (Number(o.qty) || 1);
 var subHtml = (logged || isMyOrder)
@@ -3140,7 +3322,9 @@ var moneyHtml = (logged || isMyOrder)
 var orderTimeText = o.time || (o.created ? formatStamp(o.created) : '-');
 var thumbHtml = imgSrc
 ? '<img class="order-thumb" src="' + imgSrc + '" alt="' + esc(o.itemName) + '">'
-: '<div class="order-thumb">' + (o.itemId === DIAMOND_ITEM_ID ? '💎' : '🎁') + '</div>';
+: (item && item.hasImage
+? '<img class="order-thumb hidden" data-img-id="' + safeImgKey(item.id) + '" alt="' + esc(o.itemName) + '">'
+: '<div class="order-thumb">' + (o.itemId === DIAMOND_ITEM_ID ? '💎' : '🎁') + '</div>');
 var controls = '';
 if (logged) {
 controls = '<div class="order-actions">' +
@@ -3295,6 +3479,8 @@ document.getElementById('editPrice').value = item.price;
 document.getElementById('editStock').value = item.stock;
 document.getElementById('editImage').value = '';
 document.getElementById('editModalImage').value = '';
+var editRemoveImageEl = document.getElementById('editRemoveImage');
+if (editRemoveImageEl) editRemoveImageEl.checked = false;
 document.getElementById('adminItemModal').classList.remove('hidden');
 return;
 }
@@ -3304,24 +3490,8 @@ activeOrderItemId = id;
 var saleRate = normalizeSaleRate(item.sale);
 var basePrice = Math.max(0, Number(item.price) || 0);
 var unitPrice = getEffectiveUnitPrice(item);
-var thumbImgSrc = item.image || '';
-var modalImgSrc = item.modalImage || '';
-var imgsHtml = '';
-if (thumbImgSrc && modalImgSrc) {
-imgsHtml = '<div class="modal-imgs-row">' +
-'<img class="modal-summary-img" src="' + thumbImgSrc + '" alt="' + esc(item.name) + ' 썸네일">' +
-'<img class="modal-summary-img" src="' + modalImgSrc + '" alt="' + esc(item.name) + ' 모달 사진">' +
-'</div>';
-} else if (thumbImgSrc || modalImgSrc) {
-var singleSrc = thumbImgSrc || modalImgSrc;
-imgsHtml = '<div class="modal-imgs-row single">' +
-'<img class="modal-summary-img" src="' + singleSrc + '" alt="' + esc(item.name) + '">' +
-'</div>';
-} else {
-imgsHtml = '<div class="modal-imgs-row single">' +
-'<div class="modal-summary-img">🎁</div>' +
-'</div>';
-}
+var imgsHtml = buildOrderModalImgsHtml(item);
+if (item.hasImage && !getItemImageSync(item)) loadItemImage(item.id);
 var priceSummaryHtml = saleRate
 ? '<span class="orig-price">' + formatPrice(basePrice) + '</span> <b style="color:#e03150">' + formatPrice(unitPrice) + '</b> (' + saleRate + '%↓)'
 : '<b>' + formatPrice(unitPrice) + '</b>';
@@ -3481,18 +3651,162 @@ alert('네트워크 오류로 전송에 실패했어요. 인터넷 연결을 확
 });
 };
 
-document.getElementById('adminLoginBtn').onclick = function() {
-if (document.getElementById('adminPass').value === ADMIN_PASS) {
-setLogged(true);
-} else {
-alert('비밀번호가 틀렸어요.');
+/* ===== Firebase Authentication 관리자 로그인 ===== */
+var adminLoginBusy = false;
+
+function adminAuthErrorText(err) {
+var code = err && err.code ? String(err.code) : '';
+if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found' || code === 'auth/invalid-login-credentials') {
+return '이메일 또는 비밀번호가 올바르지 않아요.';
 }
+if (code === 'auth/invalid-email') return '이메일 형식이 올바르지 않아요.';
+if (code === 'auth/missing-password') return '비밀번호를 입력해 주세요.';
+if (code === 'auth/too-many-requests') return '로그인 시도가 너무 많아요. 잠시 후 다시 시도해 주세요.';
+if (code === 'auth/user-disabled') return '이 계정은 사용이 중지됐어요.';
+if (code === 'auth/network-request-failed') return '네트워크 오류로 로그인하지 못했어요. 인터넷 연결을 확인해 주세요.';
+if (code === 'auth/unauthorized-domain') return '이 사이트 주소가 Firebase 로그인 승인된 도메인에 없어요. Firebase 콘솔 Authentication → Settings → 승인된 도메인에 사이트 주소를 추가해 주세요.';
+if (code === 'auth/operation-not-allowed') return '이메일/비밀번호 로그인이 꺼져 있어요. Firebase 콘솔 Authentication에서 사용 설정해 주세요.';
+return '로그인에 실패했어요. 잠시 후 다시 시도해 주세요.' + (code ? ' (' + code + ')' : '');
+}
+
+function doAdminLogin() {
+if (adminLoginBusy) return;
+var emailEl = document.getElementById('adminEmail');
+var passEl = document.getElementById('adminPass');
+var btn = document.getElementById('adminLoginBtn');
+var email = String(emailEl && emailEl.value != null ? emailEl.value : '').trim();
+var password = String(passEl && passEl.value != null ? passEl.value : '');
+if (!email) { alert('관리자 이메일을 입력해 주세요.'); return; }
+if (!password) { alert('관리자 비밀번호를 입력해 주세요.'); return; }
+if (!window.firebase || !firebase.auth) { alert('Firebase 로그인을 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.'); return; }
+adminLoginBusy = true;
+setBusy(btn, true, '로그인 중...');
+var finish = function() {
+adminLoginBusy = false;
+setBusy(btn, false);
 };
+try {
+firebase.auth().signInWithEmailAndPassword(email, password).then(function(cred) {
+var user = (cred && cred.user) ? cred.user : (firebase.auth().currentUser || null);
+if (!user || user.uid !== ADMIN_UID) {
+/* 관리자 UID 가 아니면 즉시 로그아웃 */
+return firebase.auth().signOut().then(function() {
+finish();
+if (passEl) passEl.value = '';
+alert('관리자 계정이 아니에요. 관리자 이메일로 다시 로그인해 주세요.');
+}, function() {
+finish();
+if (passEl) passEl.value = '';
+alert('관리자 계정이 아니에요. 다시 로그인해 주세요.');
+});
+}
+finish();
+if (passEl) passEl.value = '';
+/* logged=true 전환·visitors 구독 시작은 onAuthStateChanged 에서 처리한다. */
+}, function(err) {
+finish();
+alert(adminAuthErrorText(err));
+});
+} catch (e) {
+finish();
+alert(adminAuthErrorText(e));
+}
+}
+
+document.getElementById('adminLoginBtn').onclick = doAdminLogin;
+var adminGateEl = document.getElementById('adminGate');
+if (adminGateEl && adminGateEl.addEventListener) {
+adminGateEl.addEventListener('keydown', function(e) {
+if (!e) return;
+if (e.key === 'Enter' || e.keyCode === 13) {
+if (e.preventDefault) e.preventDefault();
+doAdminLogin();
+}
+});
+}
 
 document.getElementById('adminLogoutBtn').onclick = function() {
-document.getElementById('adminPass').value = '';
-setLogged(false);
+var passEl = document.getElementById('adminPass');
+if (passEl) passEl.value = '';
+if (!window.firebase || !firebase.auth) {
+applyAuthState(null);
+return;
+}
+firebase.auth().signOut().then(function() {
+/* logged=false 전환·visitors 구독 해제는 onAuthStateChanged 에서 처리한다. */
+}, function(err) {
+alert('로그아웃에 실패했어요. 잠시 후 다시 시도해 주세요.' + (err && err.code ? ' (' + err.code + ')' : ''));
+});
 };
+
+/* ===== 관리자 1클릭: 기존 items 안의 사진(Data URL)을 itemImages 로 분리 ===== */
+function getItemsWithInlineImage() {
+var out = [];
+for (var i = 0; i < data.items.length; i++) {
+var it = data.items[i];
+if (it && it.id && typeof it.image === 'string' && it.image) out.push(it);
+}
+return out;
+}
+
+function migrateInlineImages() {
+if (!logged || isSaving) return;
+if (!rootRef) { alert('Firebase에 연결되지 않았어요. 새로고침 후 다시 시도해 주세요.'); return; }
+var targets = getItemsWithInlineImage();
+var total = targets.length;
+var statusEl = document.getElementById('migrateImagesStatus');
+var btn = document.getElementById('migrateImagesBtn');
+if (!total) {
+if (statusEl) statusEl.textContent = '분리할 사진이 없어요. 이미 모든 사진이 itemImages로 분리되어 있어요.';
+alert('분리할 사진이 없어요. 이미 모든 사진이 분리되어 있어요.');
+return;
+}
+if (!confirm('기존 상품 사진 ' + total + '건을 itemImages로 분리할까요?\n분리가 끝날 때까지 창을 닫지 마세요.')) return;
+isSaving = true;
+setBusy(btn, true, '분리 중...');
+var idx = 0;
+var doneCount = 0;
+var finish = function(okCount, err) {
+isSaving = false;
+setBusy(btn, false);
+if (okCount > 0) renderAdmin();
+renderShop();
+if (err) {
+if (statusEl) statusEl.textContent = '분리 중 실패: ' + okCount + '/' + total + '건 완료 후 멈췄어요.';
+alert('사진 분리 중 오류가 발생했어요!\n' + okCount + '/' + total + '건까지 완료됐어요.\n' + saveErrorText(err) + '\n잠시 후 "기존 사진 분리하기"를 다시 눌러 이어서 하세요.');
+} else {
+if (statusEl) statusEl.textContent = '사진 ' + total + '건 분리 완료! items에는 글자 정보만, 사진은 itemImages에 저장됐어요.';
+alert('기존 사진 ' + total + '건을 모두 분리했어요!');
+}
+};
+var step = function() {
+if (idx >= total) { finish(doneCount, null); return; }
+var it = targets[idx];
+var img = it.image;
+var updates = {};
+updates['itemImages/' + it.id] = img;
+updates['items/' + it.id + '/image'] = null;
+updates['items/' + it.id + '/hasImage'] = true;
+var progressText = '분리 중 ' + (idx + 1) + '/' + total + '...';
+if (btn) btn.textContent = progressText;
+if (statusEl) statusEl.textContent = progressText;
+/* 저장 직후 items 구독 재렌더에서 itemImages를 다시 읽지 않도록 먼저 캐시한다. */
+imageCache[it.id] = img;
+updateRoot(updates).then(function() {
+delete it.image;
+it.hasImage = true;
+doneCount += 1;
+idx += 1;
+step();
+}, function(err) {
+finish(doneCount, err);
+});
+};
+step();
+}
+
+var migrateImagesBtnEl = document.getElementById('migrateImagesBtn');
+if (migrateImagesBtnEl) migrateImagesBtnEl.onclick = migrateInlineImages;
 
 document.getElementById('closeModalBtn').onclick = closeOrderModal;
 document.getElementById('orderModal').onclick = function(e) {
@@ -3527,6 +3841,8 @@ var fileInput = document.getElementById('editImage');
 var file = fileInput.files && fileInput.files[0];
 var modalFileInput = document.getElementById('editModalImage');
 var modalFile = modalFileInput.files && modalFileInput.files[0];
+var removeImageCheckbox = document.getElementById('editRemoveImage');
+var removeImage = !!(removeImageCheckbox && removeImageCheckbox.checked);
 
 if (!name || rawPrice === '' || rawStock === '' || isNaN(price) || price < 0 || isNaN(stock) || stock < 0) {
 alert('아이템명, 가격, 재고를 입력해 주세요.');
@@ -3552,9 +3868,8 @@ price: price,
 stock: stock,
 sale: normalizeSaleRate(document.getElementById('editSale').value)
 });
-if (imgs[0]) updated.image = imgs[0];
 if (imgs[1]) updated.modalImage = imgs[1];
-return saveItem(updated).then(function() { return updated; });
+return saveItemRecord(updated, imgs[0] || '', removeImage).then(function(saved) { return saved; });
 });
 }, function(updated) {
 upsertItemLocal(updated);
@@ -3577,6 +3892,8 @@ runSave(this, '삭제 중...', function() {
 return deleteItemById(delId);
 }, function() {
 data.items = data.items.filter(function(x){ return x.id !== delId; });
+delete imageCache[delId];
+delete imageLoading[delId];
 closeAdminItemModal();
 renderAdmin();
 renderShop();
@@ -3681,11 +3998,10 @@ grade: grade,
 price: price,
 stock: stock,
 sale: 0,
-image: imgs[0] || '',
 modalImage: imgs[1] || '',
 created: Date.now()
 };
-return saveItem(newItem).then(function() { return newItem; });
+return saveItemRecord(newItem, imgs[0] || '', false).then(function(saved) { return saved; });
 });
 }, function(newItem) {
 upsertItemLocal(newItem);
@@ -3946,19 +4262,49 @@ return;
 
 function subscribeNode(path, onValue) {
 try {
-rootRef.child(path).on('value', function(snap) {
+var ref = rootRef.child(path);
+var handleValue = function(snap) {
 var val = snap ? snap.val() : null;
 try {
 onValue(val);
 } catch (e) {
 console.error('DB 노드 처리 오류(' + path + '):', e);
 }
-}, function(err) {
+};
+var handleError = function(err) {
 console.error('DB 구독 실패(' + path + '):', err);
-});
+};
+ref.on('value', handleValue, handleError);
+return function() {
+try { ref.off('value', handleValue); } catch (e) {}
+};
 } catch (e) {
 console.error('DB 연결 대기(' + path + '):', e);
+return function() {};
 }
+}
+
+/*
+ * visitors 구독은 관리자 로그인(logged === true)일 때만 시작한다.
+ * DB 규칙에서 visitors 읽기를 관리자 전용으로 잠그므로 방문자는 아예 구독하지 않는다(permission_denied 방지).
+ * 로그아웃하면 off() 로 구독을 해제한다.
+ */
+var visitorsUnsubscribe = null;
+function startVisitorsSubscription() {
+if (visitorsUnsubscribe || !db || !rootRef) return;
+visitorsUnsubscribe = subscribeNode('visitors', function(val) {
+data.visitors = val && typeof val === 'object' ? val : {};
+if (logged) renderVisitors();
+});
+}
+
+function stopVisitorsSubscription() {
+if (visitorsUnsubscribe) {
+try { visitorsUnsubscribe(); } catch (e) {}
+visitorsUnsubscribe = null;
+}
+data.visitors = {};
+if (typeof renderVisitors === 'function') renderVisitors();
 }
 
 /*
@@ -3999,10 +4345,7 @@ subscribeNode('salesLog', function(val) {
 data.salesLog = toArray(val);
 renderSalesHistory();
 });
-subscribeNode('visitors', function(val) {
-data.visitors = val && typeof val === 'object' ? val : {};
-if (logged) renderVisitors();
-});
+/* visitors 는 관리자 로그인 후 startVisitorsSubscription() 에서만 구독한다(방문자는 구독 안 함). */
 subscribeNode('items', function(val) {
 data.items = toArray(val).map(function(it) {
 return Object.assign({}, it, {
@@ -4012,6 +4355,7 @@ sale: normalizeSaleRate(it.sale)
 });
 itemsLoaded = true;
 renderShop();
+renderOrders();
 if (logged) renderAdmin();
 });
 }
@@ -4023,7 +4367,11 @@ renderHeader();
 renderDiamond();
 renderShop();
 syncAdminView();
-if (logged) renderVisitors();
+if (auth) {
+auth.onAuthStateChanged(function(user) {
+applyAuthState(user);
+});
+}
 updateBackToTopVisibility();
 if (!buyerNick) {
 openBuyerNickModal(true);
