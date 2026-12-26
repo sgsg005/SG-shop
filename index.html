@@ -192,6 +192,87 @@ white-space:pre-wrap;
 word-break:break-word;
 }
 
+/* 💎 다이아 판매 박스 (공지 배너 바로 아래) */
+.diamond-box{
+background:linear-gradient(135deg,#f4f9ff 0%,#eaf4ff 100%);
+border:1.5px solid #cfe0fa;
+border-radius:20px;
+padding:12px 14px;
+margin-bottom:12px;
+box-shadow:0 3px 10px rgba(96,128,178,.08);
+}
+.diamond-head{
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:8px;
+flex-wrap:wrap;
+}
+.diamond-title{
+display:flex;
+align-items:center;
+gap:6px;
+font-size:15px;
+color:var(--ink);
+min-width:0;
+flex-wrap:wrap;
+}
+.diamond-emoji{
+display:inline-block;
+animation:pawWiggle 2.8s ease-in-out infinite;
+transform-origin:center bottom;
+}
+.diamond-price{
+font-size:15px;
+font-weight:bold;
+color:#4f7ec9;
+white-space:nowrap;
+}
+.diamond-unit{
+font-size:12px;
+font-weight:normal;
+color:var(--muted);
+}
+.diamond-guide{
+margin-top:8px;
+padding:8px 10px;
+background:rgba(255,255,255,.75);
+border:1.5px dashed #cfe0fa;
+border-radius:14px;
+font-size:13px;
+line-height:1.45;
+color:var(--ink);
+white-space:pre-line;
+word-break:break-word;
+}
+.diamond-foot{
+margin-top:10px;
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:8px;
+flex-wrap:wrap;
+}
+.diamond-note{
+flex:1;
+min-width:130px;
+}
+.diamond-order-btn{
+width:auto;
+padding:8px 14px;
+border-radius:14px;
+font-size:14px;
+flex-shrink:0;
+white-space:nowrap;
+}
+.diamond-admin-row{
+display:flex;
+align-items:center;
+gap:8px;
+}
+.diamond-admin-row .select-field{flex:1;min-width:0}
+.diamond-admin-row button{width:auto;flex-shrink:0;white-space:nowrap}
+
 /* 주문 현황 상단 지불할 금액 배너 (판매중 파스텔 레드) */
 .pay-amount-banner{
 background:#ffecef;
@@ -500,6 +581,7 @@ box-shadow:0 8px 20px rgba(96,128,178,.14);
 }
 .item-media{
 position:relative;
+aspect-ratio:1 / 1;
 margin:8px 8px 0;
 border-radius:16px;
 overflow:hidden;
@@ -555,8 +637,10 @@ text-decoration:line-through;
 font-weight:normal;
 }
 .item img,.placeholder{
+position:absolute;
+inset:0;
 width:100%;
-height:132px;
+height:100%;
 object-fit:cover;
 display:flex;
 align-items:center;
@@ -699,6 +783,14 @@ text-align:center;
 font-size:12px;
 color:var(--muted);
 margin-top:2px;
+}
+.page-ellipsis{
+min-width:18px;
+text-align:center;
+font-size:14px;
+color:var(--muted);
+user-select:none;
+pointer-events:none;
 }
 
 /* 관리자 로그인 시에만 표시되는 우측 하단 + 팝업 버튼 */
@@ -1047,7 +1139,7 @@ transition-duration:.01ms!important;
 .grid{gap:10px}
 .item{border-radius:20px}
 .item-media{margin:7px 7px 0;border-radius:14px}
-.item img,.placeholder{height:115px;font-size:36px}
+.item img,.placeholder{font-size:36px}
 .itembody{padding:9px 10px 11px}
 .item-title-row h3{font-size:14px}
 .tag{padding:2px 7px;font-size:10px}
@@ -1086,6 +1178,7 @@ transition-duration:.01ms!important;
 <div id="shopNotice" class="notice-banner" title="눌러서 공지 보기 / 수정"></div>
 
 <section id="shopSection">
+<div id="diamondBox" class="diamond-box hidden"></div>
 <div class="toolbar">
 <div class="filter-grid">
 <input id="search" class="wide" placeholder="어떤 아이템을 찾고 있나요?">
@@ -1146,6 +1239,22 @@ transition-duration:.01ms!important;
 <div class="webhook-bar-right">
 <button id="saveWebhookBtn" type="button" class="small primary">웹훅 저장</button>
 </div>
+</div>
+</div>
+
+<hr style="border:0;border-top:1px dashed var(--line);margin:20px 0">
+<h3>💎 다이아 판매 설정</h3>
+<div class="formgrid" style="margin-bottom:16px">
+<input id="diamondNameInput" class="wide" placeholder="판매 이름 (예: 💎 다이아 판매)" maxlength="40">
+<input id="diamondPriceInput" type="number" min="0" placeholder="1개당 가격 (원)">
+<input id="diamondStockInput" type="number" min="0" placeholder="재고 (0 = 품절)">
+<textarea id="diamondGuideInput" class="wide" rows="2" style="min-height:60px" placeholder="구매자에게 보여줄 안내 문구 (선택)"></textarea>
+<div class="wide diamond-admin-row">
+<span class="select-field"><select id="diamondEnabledSelect" aria-label="판매 여부">
+<option value="1">판매중</option>
+<option value="0">판매 중지</option>
+</select></span>
+<button id="saveDiamondBtn" type="button" class="primary">다이아 판매 저장</button>
 </div>
 </div>
 
@@ -1293,6 +1402,32 @@ transition-duration:.01ms!important;
 </div>
 </div>
 
+<!-- 💎 다이아 판매 구매 신청 -->
+<div id="diamondModal" class="modal-backdrop hidden">
+<div class="modal">
+<div class="modal-head">
+<h3>💎 다이아 구매 신청</h3>
+<button id="closeDiamondModalBtn" type="button" class="modal-close">✕</button>
+</div>
+<div id="diamondModalSummary" class="modal-summary"></div>
+<div class="order-input-row">
+<div>
+<label class="muted order-field-label" for="diamondNick">게임 닉네임 (#번호 필수)</label>
+<input id="diamondNick" placeholder="예: 설기#005" maxlength="30">
+</div>
+<div>
+<label class="muted order-field-label" for="diamondQty">구매 수량</label>
+<span class="select-field"><select id="diamondQty"><option value="1">1</option></select></span>
+</div>
+</div>
+<div class="modal-total">
+<span>결제 금액</span>
+<span id="diamondTotalPrice">0원</span>
+</div>
+<button id="diamondSubmitBtn" type="button" class="order-btn" style="width:100%">신청하기</button>
+</div>
+</div>
+
 <div id="adminItemModal" class="modal-backdrop hidden">
 <div class="modal">
 <div class="modal-head">
@@ -1369,6 +1504,7 @@ var AUTH_KEY = 'pixel_shop_admin_auth_v1';
 var BUYER_NICK_KEY = 'pixel_shop_buyer_nick_v1';
 var ITEMS_PER_PAGE = 40;
 var ITEM_CATS = ['모자','머리','눈','코스튬','페이스웨어','입장식','데코','스카프','핸드헬드','날개','망토','비지','꼬리','펫알','기타','경관','누충셋'];
+var DIAMOND_ITEM_ID = 'diamond';
 
 var firebaseConfig = {
 apiKey: "AIzaSyAIcxTWySAbEJ16MMWaRoDYNjHoM_nidaY",
@@ -1401,7 +1537,8 @@ orders: [],
 salesLog: [],
 notice: '',
 header: { color: '#eaf2ff', image: '' },
-webhookUrl: DEFAULT_DISCORD_WEBHOOK_URL
+webhookUrl: DEFAULT_DISCORD_WEBHOOK_URL,
+diamond: { enabled: true, name: '💎 다이아 판매', price: 0, stock: 0, guide: '', image: '' }
 };
 
 var logged = false;
@@ -1766,6 +1903,7 @@ closeNoticeModal();
 closeBuyerNickModal();
 closeBuyerDetailModal();
 closeMyPayDetailModal();
+closeDiamondModal();
 }
 });
 
@@ -1845,24 +1983,185 @@ reader.readAsDataURL(file);
 });
 }
 
-function save() {
-if (!rootRef) return;
-var itemsMap = {};
-data.items.forEach(function(it) { itemsMap[it.id] = it; });
-var ordersMap = {};
-data.orders.forEach(function(o) { ordersMap[o.id] = o; });
-var salesMap = {};
-data.salesLog.forEach(function(s) { salesMap[s.id] = s; });
+var isSaving = false;
+var SAVE_TIMEOUT_MS = 15000;
 
-rootRef.set({
-items: itemsMap,
-orders: ordersMap,
-salesLog: salesMap,
-notice: data.notice || '',
-header: data.header || { color: '#eaf2ff', image: '' },
-webhookUrl: data.webhookUrl || DEFAULT_DISCORD_WEBHOOK_URL
+function setBusy(btn, busy, busyText) {
+if (!btn) return;
+if (busy) {
+if (busyText) {
+if (!btn.hasAttribute('data-busy-origin')) btn.setAttribute('data-busy-origin', btn.textContent);
+btn.textContent = busyText;
+}
+btn.disabled = true;
+} else {
+if (btn.hasAttribute('data-busy-origin')) {
+btn.textContent = btn.getAttribute('data-busy-origin');
+btn.removeAttribute('data-busy-origin');
+}
+btn.disabled = false;
+}
+}
+
+function saveErrorText(err) {
+if (!err) return '알 수 없는 오류가 발생했어요.';
+if (typeof err === 'string') return err;
+var msg = err.message ? String(err.message) : '';
+if (err.code) msg = (msg ? msg + ' ' : '') + '(' + err.code + ')';
+return msg || '알 수 없는 오류가 발생했어요.';
+}
+
+function alertSaveFail(err) {
+alert('저장에 실패했어요! ' + saveErrorText(err) + '\n잠시 후 다시 시도해 주세요.');
+}
+
+function stripUndefined(value) {
+if (value === null || typeof value !== 'object') return value;
+var out = {};
+Object.keys(value).forEach(function(k) {
+if (value[k] !== undefined) out[k] = stripUndefined(value[k]);
+});
+return out;
+}
+
+function withDbTimeout(promise) {
+return new Promise(function(resolve, reject) {
+var settled = false;
+var timer = setTimeout(function() {
+if (settled) return;
+settled = true;
+reject(new Error('DB 응답이 없어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
+}, SAVE_TIMEOUT_MS);
+promise.then(function(val) {
+if (settled) return;
+settled = true;
+clearTimeout(timer);
+resolve(val);
+}, function(err) {
+if (settled) return;
+settled = true;
+clearTimeout(timer);
+reject(err);
+});
+});
+}
+
+function requireRootRef() {
+if (!rootRef) throw new Error('Firebase에 연결되지 않았어요. 새로고침 후 다시 시도해 주세요.');
+return rootRef;
+}
+
+function writePath(path, value) {
+try {
+return withDbTimeout(requireRootRef().child(path).set(value));
+} catch (e) {
+return Promise.reject(e);
+}
+}
+
+function removePath(path) {
+try {
+return withDbTimeout(requireRootRef().child(path).remove());
+} catch (e) {
+return Promise.reject(e);
+}
+}
+
+function updateRoot(values) {
+try {
+if (!values || !Object.keys(values).length) return Promise.resolve();
+return withDbTimeout(requireRootRef().update(values));
+} catch (e) {
+return Promise.reject(e);
+}
+}
+
+/* 경로별 부분 저장: 기존의 전체 덮어쓰기 방식을 대체한다. 데이터 스키마는 기존과 동일. */
+function saveItem(item) {
+if (!item || !item.id) return Promise.reject(new Error('상품 정보를 찾을 수 없어요.'));
+return writePath('items/' + item.id, stripUndefined(item));
+}
+
+function deleteItemById(id) {
+if (!id) return Promise.reject(new Error('삭제할 상품을 찾을 수 없어요.'));
+return removePath('items/' + id);
+}
+
+function saveOrder(order) {
+if (!order || !order.id) return Promise.reject(new Error('주문 정보를 찾을 수 없어요.'));
+return writePath('orders/' + order.id, stripUndefined(order));
+}
+
+function saveSalesLog(log) {
+if (!log || !log.id) return Promise.reject(new Error('거래 내역 정보를 찾을 수 없어요.'));
+return writePath('salesLog/' + log.id, stripUndefined(log));
+}
+
+function saveNotice(text) {
+return writePath('notice', String(text == null ? '' : text));
+}
+
+function saveHeader(header) {
+return writePath('header', stripUndefined(header || { color: '#eaf2ff', image: '' }));
+}
+
+function saveWebhookUrl(url) {
+return writePath('webhookUrl', String(url == null ? '' : url));
+}
+
+/* DB가 완전히 비어 있을 때 최초 1회 기본 구조를 만든다 (기존 최초 저장과 동일한 값). */
+function saveInitialData() {
+return updateRoot({
+notice: '',
+header: { color: '#eaf2ff', image: '' },
+webhookUrl: String(DEFAULT_DISCORD_WEBHOOK_URL || ''),
+diamond: { enabled: true, name: '💎 다이아 판매', price: 0, stock: 0, guide: '', image: '' }
 }).catch(function(err) {
-console.error('DB 저장 오류:', err);
+alertSaveFail(err);
+});
+}
+
+function upsertItemLocal(obj) {
+for (var i = 0; i < data.items.length; i++) {
+if (data.items[i].id === obj.id) { data.items[i] = obj; return; }
+}
+data.items.push(obj);
+}
+
+function upsertOrderLocal(obj) {
+for (var i = 0; i < data.orders.length; i++) {
+if (data.orders[i].id === obj.id) { data.orders[i] = obj; return; }
+}
+data.orders.push(obj);
+}
+
+/*
+ * 공통 저장 실행기.
+ * - 전역 isSaving 플래그와 버튼 disabled로 연타·중복 저장을 막는다.
+ * - saveFn이 실제 DB 저장 Promise다. 성공(.then)한 뒤에만 onSuccess(성공 알림·모달 닫기·렌더)를 실행하고,
+ *   실패(.catch)하면 onFailure(실패 알림·롤백)를 실행한다.
+ * - 성공/실패와 관계없이 버튼과 플래그를 원상복구한다.
+ */
+function runSave(btn, busyText, saveFn, onSuccess, onFailure) {
+if (isSaving) return;
+isSaving = true;
+setBusy(btn, true, busyText);
+var finish = function(ok, payload) {
+isSaving = false;
+setBusy(btn, false);
+if (ok) { if (onSuccess) onSuccess(payload); }
+else { if (onFailure) onFailure(payload); }
+};
+var p;
+try {
+p = Promise.resolve(saveFn());
+} catch (err) {
+p = Promise.reject(err);
+}
+p.then(function(res) {
+finish(true, res);
+}, function(err) {
+finish(false, err);
 });
 }
 
@@ -1927,6 +2226,7 @@ if (logged) {
 updateWebhookStatus();
 renderAdmin();
 }
+renderDiamond();
 renderOrders();
 }
 
@@ -1977,8 +2277,8 @@ exists = true;
 break;
 }
 }
-if (!exists) {
-data.salesLog.push({
+if (exists) return null;
+var newLog = {
 id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 7),
 orderId: order.id,
 itemName: order.itemName,
@@ -1991,8 +2291,9 @@ orderTime: order.time || formatStamp(order.created),
 processedTime: formatStamp(doneNow),
 dateKey: formatDateKey(doneNow),
 created: doneNow
-});
-}
+};
+data.salesLog.push(newLog);
+return newLog;
 }
 
 function syncTabs() {
@@ -2083,6 +2384,251 @@ function renderNotice() {
 document.getElementById('shopNotice').textContent = data.notice ? data.notice : '';
 }
 
+/* ===== 💎 다이아 판매 (공지 배너 아래 전용 칸 / 주문은 기존 orders 경로 공유) ===== */
+function defaultDiamondConfig() {
+return { enabled: true, name: '💎 다이아 판매', price: 0, stock: 0, guide: '', image: '' };
+}
+
+function normalizeDiamond(raw) {
+var base = defaultDiamondConfig();
+if (!raw || typeof raw !== 'object') return base;
+return {
+enabled: raw.enabled !== false && raw.enabled !== '0' && raw.enabled !== 0,
+name: String(raw.name == null || raw.name === '' ? base.name : raw.name),
+price: Math.max(0, Number(raw.price) || 0),
+stock: Math.max(0, parseInt(raw.stock, 10) || 0),
+guide: typeof raw.guide === 'string' ? raw.guide : '',
+image: typeof raw.image === 'string' ? raw.image : ''
+};
+}
+
+function getDiamondConfig() {
+return normalizeDiamond(data.diamond);
+}
+
+function saveDiamond(config) {
+return writePath('diamond', stripUndefined(config || defaultDiamondConfig()));
+}
+
+function renderDiamond() {
+var box = document.getElementById('diamondBox');
+if (!box) return;
+var d = getDiamondConfig();
+if (!d.enabled) {
+box.classList.add('hidden');
+box.innerHTML = '';
+return;
+}
+var soldOut = d.stock < 1;
+var ready = d.price > 0 && !soldOut;
+var statusTag = soldOut
+? '<span class="tag sold">품절</span>'
+: '<span class="tag ok">재고 ' + d.stock + '개</span>';
+var btnLabel = logged ? '관리자 모드에서 설정' : (soldOut ? '품절' : (d.price > 0 ? '구매 신청' : '판매 준비 중'));
+var btnAttrs = logged
+? ' data-diamond-admin="1"'
+: (ready ? ' data-diamond-order="1"' : ' disabled');
+var noteText = d.price > 0
+? '1개 ' + formatPrice(d.price) + ' · ' + (soldOut ? '품절' : '남은 수량 ' + d.stock + '개')
+: '관리자 모드에서 가격과 재고를 설정하면 판매가 시작돼요.';
+var titleText = d.name.replace(/^\s*💎\s*/, '') || d.name;
+box.innerHTML =
+'<div class="diamond-head">' +
+'<div class="diamond-title"><span class="diamond-emoji">💎</span><span>' + esc(titleText) + '</span>' + statusTag + '</div>' +
+'<span class="diamond-price">' + (d.price > 0 ? formatPrice(d.price) + '<span class="diamond-unit"> / 1개</span>' : '<span class="diamond-unit">가격 미설정</span>') + '</span>' +
+'</div>' +
+(d.guide ? '<div class="diamond-guide">' + esc(d.guide) + '</div>' : '') +
+'<div class="diamond-foot">' +
+'<span class="muted diamond-note">' + noteText + '</span>' +
+'<button type="button" class="order-btn diamond-order-btn"' + btnAttrs + '>' + btnLabel + '</button>' +
+'</div>';
+box.classList.remove('hidden');
+}
+
+function populateDiamondQtyOptions(maxStock) {
+var sel = document.getElementById('diamondQty');
+var stock = Math.max(0, parseInt(maxStock, 10) || 0);
+if (stock < 1) {
+sel.innerHTML = '<option value="0">품절</option>';
+sel.value = '0';
+sel.disabled = true;
+syncSelectButton(sel);
+return;
+}
+var opts = '';
+for (var i = 1; i <= stock; i++) {
+opts += '<option value="' + i + '">' + i + '</option>';
+}
+sel.innerHTML = opts;
+sel.disabled = false;
+sel.value = '1';
+syncSelectButton(sel);
+}
+
+function updateDiamondTotal() {
+var d = getDiamondConfig();
+var qty = parseInt(document.getElementById('diamondQty').value, 10) || 1;
+document.getElementById('diamondTotalPrice').textContent = formatPrice(d.price * qty);
+}
+
+function openDiamondModal() {
+closePickerModal();
+playWaterDrop();
+var d = getDiamondConfig();
+if (!d.enabled || d.stock < 1 || d.price <= 0) return;
+document.getElementById('diamondModalSummary').innerHTML =
+'<div class="modal-imgs-row single">' +
+(d.image
+? '<img class="modal-summary-img" src="' + d.image + '" alt="' + esc(d.name) + '">'
+: '<div class="modal-summary-img">💎</div>') +
+'</div>' +
+'<div style="flex:1;min-width:0">' +
+'<div class="item-tags"><div class="item-tags-left"><b>' + esc(d.name) + '</b> <span class="tag">다이아</span></div></div>' +
+'<div class="muted" style="margin-top:4px">1개 <b>' + formatPrice(d.price) + '</b> · 현재 재고: <b>' + d.stock + '</b>개</div>' +
+(d.guide ? '<div class="muted" style="margin-top:6px;white-space:pre-line">' + esc(d.guide) + '</div>' : '') +
+'</div>';
+populateDiamondQtyOptions(d.stock);
+document.getElementById('diamondNick').value = buyerNick || '';
+updateDiamondTotal();
+document.getElementById('diamondModal').classList.remove('hidden');
+}
+
+function closeDiamondModal() {
+document.getElementById('diamondModal').classList.add('hidden');
+}
+
+function updateDiamondAdminInputs() {
+var d = getDiamondConfig();
+var nameEl = document.getElementById('diamondNameInput');
+var priceEl = document.getElementById('diamondPriceInput');
+var stockEl = document.getElementById('diamondStockInput');
+var guideEl = document.getElementById('diamondGuideInput');
+var enEl = document.getElementById('diamondEnabledSelect');
+if (!nameEl || !priceEl || !stockEl || !guideEl || !enEl) return;
+if (document.activeElement !== nameEl) nameEl.value = d.name;
+if (document.activeElement !== priceEl) priceEl.value = String(d.price);
+if (document.activeElement !== stockEl) stockEl.value = String(d.stock);
+if (document.activeElement !== guideEl) guideEl.value = d.guide;
+var enVal = d.enabled ? '1' : '0';
+if (enEl.value !== enVal) enEl.value = enVal;
+syncSelectButton(enEl);
+}
+
+document.getElementById('diamondQty').onchange = function() {
+syncSelectButton(this);
+updateDiamondTotal();
+};
+document.getElementById('diamondEnabledSelect').onchange = function() {
+syncSelectButton(this);
+};
+document.getElementById('closeDiamondModalBtn').onclick = closeDiamondModal;
+document.getElementById('diamondModal').onclick = function(e) {
+if (e.target === this) closeDiamondModal();
+};
+
+document.getElementById('diamondSubmitBtn').onclick = function() {
+var d = getDiamondConfig();
+if (!d.enabled || d.price <= 0) { alert('지금은 다이아 판매가 준비 중이에요.'); return; }
+var currentStock = Math.max(0, parseInt(d.stock, 10) || 0);
+if (currentStock < 1) { closeDiamondModal(); return; }
+var nick = document.getElementById('diamondNick').value.trim();
+var qty = parseInt(document.getElementById('diamondQty').value, 10);
+if (!nick) { alert('게임 닉네임을 입력해 주세요.'); return; }
+if (!/#\d+/.test(nick)) {
+alert('닉네임 뒤에 #번호를 함께 입력해 주세요. (예: 설기#005)');
+return;
+}
+if (!qty || qty < 1 || qty > currentStock) { alert('구매 수량을 확인해 주세요. (최대 ' + currentStock + '개)'); return; }
+if (isSaving) return;
+
+buyerNick = nick;
+try {
+localStorage.setItem(BUYER_NICK_KEY, buyerNick);
+} catch (e) {}
+syncBuyerNickButton();
+
+var now = new Date();
+var stamp = formatStamp(now);
+var unitPrice = d.price;
+var totalPrice = unitPrice * qty;
+var prevStock = data.diamond ? data.diamond.stock : 0;
+var nextStock = Math.max(0, currentStock - qty);
+
+var newOrder = {
+id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 7),
+itemId: DIAMOND_ITEM_ID,
+itemName: d.name,
+image: d.image || '',
+price: unitPrice,
+nick: nick,
+qty: qty,
+time: stamp,
+processedTime: '',
+created: now.getTime(),
+updated: now.getTime(),
+status: '대기'
+};
+
+data.diamond.stock = nextStock;
+upsertOrderLocal(newOrder);
+var pendingCount = data.orders.filter(function(o) { return o.status === '대기'; }).length;
+
+var diamondUpdates = {};
+diamondUpdates['orders/' + newOrder.id] = stripUndefined(newOrder);
+diamondUpdates['diamond/stock'] = nextStock;
+
+runSave(this, '신청 중...', function() {
+return updateRoot(diamondUpdates);
+}, function() {
+closeDiamondModal();
+renderDiamond();
+renderOrders();
+sendDiscordOrderNotification(newOrder, totalPrice, pendingCount);
+alert('다이아 구매 신청이 완료됐어요!');
+}, function(err) {
+data.orders = data.orders.filter(function(o) { return o.id !== newOrder.id; });
+if (data.diamond) data.diamond.stock = prevStock;
+renderDiamond();
+renderOrders();
+alertSaveFail(err);
+});
+};
+
+document.getElementById('saveDiamondBtn').onclick = function() {
+if (!logged) return;
+if (isSaving) return;
+var nameVal = document.getElementById('diamondNameInput').value.trim();
+var rawPrice = document.getElementById('diamondPriceInput').value;
+var rawStock = document.getElementById('diamondStockInput').value;
+var priceVal = Number(rawPrice);
+var stockVal = parseInt(rawStock, 10);
+if (!nameVal) { alert('다이아 판매 이름을 입력해 주세요.'); return; }
+if (rawPrice === '' || isNaN(priceVal) || priceVal < 0) { alert('1개당 가격을 0 이상의 숫자로 입력해 주세요.'); return; }
+if (rawStock === '' || isNaN(stockVal) || stockVal < 0) { alert('재고를 0 이상의 숫자로 입력해 주세요.'); return; }
+var prevDiamond = data.diamond;
+var nextDiamond = {
+enabled: document.getElementById('diamondEnabledSelect').value !== '0',
+name: nameVal,
+price: priceVal,
+stock: stockVal,
+guide: document.getElementById('diamondGuideInput').value.replace(/^[ \t]+|[ \t]+$/gm, '').trim(),
+image: (data.diamond && data.diamond.image) || ''
+};
+runSave(this, '저장 중...', function() {
+return saveDiamond(nextDiamond);
+}, function() {
+data.diamond = nextDiamond;
+updateDiamondAdminInputs();
+renderDiamond();
+alert('다이아 판매 설정이 저장됐어요!');
+}, function(err) {
+data.diamond = prevDiamond;
+updateDiamondAdminInputs();
+renderDiamond();
+alertSaveFail(err);
+});
+};
+
 function openNoticeModal() {
 closePickerModal();
 var viewBox = document.getElementById('noticeViewBox');
@@ -2114,12 +2660,33 @@ if (e.target === this) closeNoticeModal();
 };
 document.getElementById('saveNoticePopupBtn').onclick = function() {
 if (!logged) return;
-data.notice = document.getElementById('noticePopupInput').value.replace(/^[ \t]+|[ \t]+$/gm, '').trim();
-save();
+var newNotice = document.getElementById('noticePopupInput').value.replace(/^[ \t]+|[ \t]+$/gm, '').trim();
+var prevNotice = data.notice;
+runSave(this, '저장 중...', function() {
+return saveNotice(newNotice);
+}, function() {
+data.notice = newNotice;
 renderNotice();
 closeNoticeModal();
 alert('공지 적용 완료!');
+}, function(err) {
+data.notice = prevNotice;
+renderNotice();
+alertSaveFail(err);
+});
 };
+
+function getPaginationWindow(totalPages, page, maxCount) {
+var size = Math.min(Math.max(1, maxCount || 5), totalPages);
+var start = page - Math.floor(size / 2);
+if (start < 1) start = 1;
+var end = start + size - 1;
+if (end > totalPages) {
+end = totalPages;
+start = Math.max(1, end - size + 1);
+}
+return { start: start, end: end };
+}
 
 function renderPagination(totalItems, totalPages) {
 var bar = document.getElementById('paginationBar');
@@ -2129,11 +2696,19 @@ bar.innerHTML = '';
 return;
 }
 
+var win = getPaginationWindow(totalPages, currentPage, 5);
+
 var html = '';
 html += '<button type="button" class="page-btn" data-page="' + Math.max(1, currentPage - 1) + '"' + (currentPage <= 1 ? ' disabled' : '') + ' aria-label="이전 페이지"><</button>';
 
-for (var p = 1; p <= totalPages; p++) {
+if (win.start > 1) {
+html += '<span class="page-ellipsis" aria-hidden="true">…</span>';
+}
+for (var p = win.start; p <= win.end; p++) {
 html += '<button type="button" class="page-btn' + (p === currentPage ? ' active' : '') + '" data-page="' + p + '">' + p + '</button>';
+}
+if (win.end < totalPages) {
+html += '<span class="page-ellipsis" aria-hidden="true">…</span>';
 }
 
 html += '<button type="button" class="page-btn" data-page="' + Math.min(totalPages, currentPage + 1) + '"' + (currentPage >= totalPages ? ' disabled' : '') + ' aria-label="다음 페이지">></button>';
@@ -2329,7 +2904,7 @@ var moneyHtml = (logged || isMyOrder)
 var orderTimeText = o.time || (o.created ? formatStamp(o.created) : '-');
 var thumbHtml = imgSrc
 ? '<img class="order-thumb" src="' + imgSrc + '" alt="' + esc(o.itemName) + '">'
-: '<div class="order-thumb">🎁</div>';
+: '<div class="order-thumb">' + (o.itemId === DIAMOND_ITEM_ID ? '💎' : '🎁') + '</div>';
 var controls = '';
 if (logged) {
 controls = '<div class="order-actions">' +
@@ -2393,9 +2968,10 @@ groups[dk].items.push(entry);
 document.getElementById('salesHistory').innerHTML = dateOrder.map(function(dk) {
 var grp = groups[dk];
 var rowsHtml = grp.items.map(function(it) {
+var isDiamondSale = String(it.itemName || '').indexOf('💎') === 0;
 var thumb = it.image
 ? '<img class="order-thumb" style="width:36px;height:36px;font-size:16px" src="' + it.image + '" alt="' + esc(it.itemName) + '">'
-: '<div class="order-thumb" style="width:36px;height:36px;font-size:16px">🎁</div>';
+: '<div class="order-thumb" style="width:36px;height:36px;font-size:16px">' + (isDiamondSale ? '💎' : '🎁') + '</div>';
 return '<div class="sales-row">' +
 '<div class="sales-row-left">' +
 thumb +
@@ -2424,6 +3000,7 @@ renderNotice();
 renderHeader();
 renderSalesHistory();
 updateWebhookStatus();
+updateDiamondAdminInputs();
 }
 
 function openRegisterModal() {
@@ -2568,13 +3145,28 @@ window.scrollTo({ top: 0, behavior: 'smooth' });
 
 document.getElementById('resetSalesBtn').onclick = function() {
 if (!logged) return;
+if (isSaving) return;
 if (!confirm('날짜별 거래 내역과 완료된 주문 기록을 모두 초기화할까요?')) return;
+var prevSalesLog = data.salesLog.slice();
+var prevOrders = data.orders.slice();
+var resetUpdates = {};
+data.salesLog.forEach(function(s) { resetUpdates['salesLog/' + s.id] = null; });
+data.orders.forEach(function(o) { if (o.status !== '대기') resetUpdates['orders/' + o.id] = null; });
+runSave(this, '초기화 중...', function() {
+return updateRoot(resetUpdates);
+}, function() {
 data.salesLog = [];
 data.orders = data.orders.filter(function(o) { return o.status === '대기'; });
-save();
 renderSalesHistory();
 renderOrders();
 alert('거래 내역이 초기화됐어요!');
+}, function(err) {
+data.salesLog = prevSalesLog;
+data.orders = prevOrders;
+renderSalesHistory();
+renderOrders();
+alertSaveFail(err);
+});
 };
 
 document.getElementById('saveWebhookBtn').onclick = function() {
@@ -2583,10 +3175,18 @@ if (val && val.indexOf('https://discord.com/api/webhooks/') !== 0) {
 alert('올바른 디스코드 웹훅 URL(https://discord.com/api/webhooks/...)을 입력해 주세요.');
 return;
 }
+var prevUrl = data.webhookUrl;
+runSave(this, '저장 중...', function() {
+return saveWebhookUrl(val);
+}, function() {
 data.webhookUrl = val;
-save();
 updateWebhookStatus();
 alert('디스코드 웹훅 URL이 실시간 DB에 저장됐어요!');
+}, function(err) {
+data.webhookUrl = prevUrl;
+updateWebhookStatus();
+alertSaveFail(err);
+});
 };
 
 document.getElementById('testWebhookBtn').onclick = function() {
@@ -2662,40 +3262,57 @@ alert('아이템명, 가격, 재고를 입력해 주세요.');
 return;
 }
 
-Promise.all([
+runSave(this, '저장 중...', function() {
+return Promise.all([
 file ? readAndCompressImage(file, 800, 0.82) : Promise.resolve(''),
 modalFile ? readAndCompressImage(modalFile, 900, 0.85) : Promise.resolve('')
-]).then(function(imgs) {
+]).catch(function(err) {
+var imgErr = new Error(err && err.message ? err.message : '이미지 처리 실패');
+imgErr.isImageError = true;
+throw imgErr;
+}).then(function(imgs) {
 var type = document.getElementById('editType').value;
-item.name = name;
-item.type = type;
-item.cat = type === '가구' ? '가구' : document.getElementById('editCat').value;
-item.grade = normalizeGrade(document.getElementById('editGrade').value);
-item.price = price;
-item.stock = stock;
-item.sale = normalizeSaleRate(document.getElementById('editSale').value);
-if (imgs[0]) item.image = imgs[0];
-if (imgs[1]) item.modalImage = imgs[1];
+var updated = Object.assign({}, item, {
+name: name,
+type: type,
+cat: type === '가구' ? '가구' : document.getElementById('editCat').value,
+grade: normalizeGrade(document.getElementById('editGrade').value),
+price: price,
+stock: stock,
+sale: normalizeSaleRate(document.getElementById('editSale').value)
+});
+if (imgs[0]) updated.image = imgs[0];
+if (imgs[1]) updated.modalImage = imgs[1];
+return saveItem(updated).then(function() { return updated; });
+});
+}, function(updated) {
+upsertItemLocal(updated);
 closeAdminItemModal();
-save();
 renderAdmin();
 renderShop();
 alert('상품 수정 완료!');
-}).catch(function(err) {
-alert(err && err.message ? err.message : '이미지 처리 실패');
+}, function(err) {
+if (err && err.isImageError) alert(err.message);
+else alertSaveFail(err);
 });
 };
 
 document.getElementById('modalDeleteItemBtn').onclick = function() {
 if (!logged || !activeAdminItemId) return;
+if (isSaving) return;
 var delId = activeAdminItemId;
-if (confirm('상품을 삭제할까요?')) {
+if (!confirm('상품을 삭제할까요?')) return;
+runSave(this, '삭제 중...', function() {
+return deleteItemById(delId);
+}, function() {
 data.items = data.items.filter(function(x){ return x.id !== delId; });
 closeAdminItemModal();
-save();
 renderAdmin();
 renderShop();
-}
+alert('상품이 삭제됐어요!');
+}, function(err) {
+alertSaveFail(err);
+});
 };
 
 document.getElementById('pType').onchange = function() {
@@ -2708,36 +3325,51 @@ document.getElementById('pCat').onchange = function() { syncSelectButton(this); 
 document.getElementById('pGrade').onchange = function() { syncSelectButton(this); };
 
 document.getElementById('clearHeaderImgBtn').onclick = function() {
-if (!data.header) data.header = { color: '#eaf2ff', image: '' };
-data.header.image = '';
+var prevHeader = data.header ? Object.assign({}, data.header) : { color: '#eaf2ff', image: '' };
+var nextHeader = { color: prevHeader.color || '#eaf2ff', image: '' };
+runSave(this, '저장 중...', function() {
+return saveHeader(nextHeader);
+}, function() {
+data.header = nextHeader;
 document.getElementById('headerImage').value = '';
-save();
 renderHeader();
 alert('상단 이미지를 지웠어요!');
+}, function(err) {
+data.header = prevHeader;
+renderHeader();
+alertSaveFail(err);
+});
 };
 
 document.getElementById('saveHeaderBtn').onclick = function() {
 var fileInput = document.getElementById('headerImage');
 var file = fileInput.files && fileInput.files[0];
-var prevImg = (data.header && data.header.image) || '';
-var colorVal = (data.header && data.header.color) || '#eaf2ff';
-
-if (file) {
-readAndCompressImage(file, 1200, 0.85).then(function(imgData) {
-data.header = { color: colorVal, image: imgData };
-save();
-renderHeader();
-fileInput.value = '';
-alert('상단 이미지 적용 완료!');
-}).catch(function(err) {
-alert(err && err.message ? err.message : '이미지 처리 실패');
+var prevHeader = data.header ? Object.assign({}, data.header) : { color: '#eaf2ff', image: '' };
+var prevImg = prevHeader.image || '';
+var colorVal = prevHeader.color || '#eaf2ff';
+runSave(this, '저장 중...', function() {
+var imgPromise = file
+? readAndCompressImage(file, 1200, 0.85).catch(function(err) {
+var imgErr = new Error(err && err.message ? err.message : '이미지 처리 실패');
+imgErr.isImageError = true;
+throw imgErr;
+})
+: Promise.resolve(prevImg);
+return imgPromise.then(function(imgData) {
+var nextHeader = { color: colorVal, image: imgData || '' };
+return saveHeader(nextHeader).then(function() { return nextHeader; });
 });
-} else {
-data.header = { color: colorVal, image: prevImg };
-save();
+}, function(nextHeader) {
+data.header = nextHeader;
+if (file) fileInput.value = '';
 renderHeader();
 alert('상단 이미지 적용 완료!');
-}
+}, function(err) {
+data.header = prevHeader;
+renderHeader();
+if (err && err.isImageError) alert(err.message);
+else alertSaveFail(err);
+});
 };
 
 document.getElementById('addItemBtn').onclick = function() {
@@ -2757,14 +3389,19 @@ alert('아이템명, 가격, 재고를 입력해 주세요.');
 return;
 }
 
-Promise.all([
+runSave(this, '등록 중...', function() {
+return Promise.all([
 file ? readAndCompressImage(file, 800, 0.82) : Promise.resolve(''),
 modalFile ? readAndCompressImage(modalFile, 900, 0.85) : Promise.resolve('')
-]).then(function(imgs) {
+]).catch(function(err) {
+var imgErr = new Error(err && err.message ? err.message : '이미지 처리 실패');
+imgErr.isImageError = true;
+throw imgErr;
+}).then(function(imgs) {
 var type = document.getElementById('pType').value;
 var cat = type === '가구' ? '가구' : document.getElementById('pCat').value;
 var grade = normalizeGrade(document.getElementById('pGrade').value);
-data.items.push({
+var newItem = {
 id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 7),
 name: name,
 type: type,
@@ -2776,9 +3413,12 @@ sale: 0,
 image: imgs[0] || '',
 modalImage: imgs[1] || '',
 created: Date.now()
+};
+return saveItem(newItem).then(function() { return newItem; });
 });
+}, function(newItem) {
+upsertItemLocal(newItem);
 currentPage = 1;
-save();
 ['pName','pPrice','pStock','pImage','pModalImage'].forEach(function(id){ document.getElementById(id).value = ''; });
 var pGrade = document.getElementById('pGrade');
 pGrade.value = 'SR';
@@ -2787,8 +3427,9 @@ closeRegisterModal();
 renderAdmin();
 renderShop();
 alert('상품 등록 완료!');
-}).catch(function(err) {
-alert(err && err.message ? err.message : '이미지 처리 실패');
+}, function(err) {
+if (err && err.isImageError) alert(err.message);
+else alertSaveFail(err);
 });
 };
 
@@ -2815,6 +3456,7 @@ alert('닉네임 뒤에 #번호를 함께 입력해 주세요. (예: 설기#005)
 return;
 }
 if (!qty || qty < 1 || qty > currentStock) { alert('구매 수량을 확인해 주세요. (최대 ' + currentStock + '개)'); return; }
+if (isSaving) return;
 
 buyerNick = nick;
 try {
@@ -2826,8 +3468,8 @@ var now = new Date();
 var stamp = formatStamp(now);
 var unitPrice = getEffectiveUnitPrice(item);
 var totalPrice = unitPrice * qty;
-
-item.stock = Math.max(0, currentStock - qty);
+var prevStock = item.stock;
+var nextStock = Math.max(0, currentStock - qty);
 
 var newOrder = {
 id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 7),
@@ -2844,15 +3486,30 @@ updated: now.getTime(),
 status: '대기'
 };
 
-data.orders.push(newOrder);
+item.stock = nextStock;
+upsertOrderLocal(newOrder);
 var pendingCount = data.orders.filter(function(o) { return o.status === '대기'; }).length;
 
-save();
-sendDiscordOrderNotification(newOrder, totalPrice, pendingCount);
+var orderUpdates = {};
+orderUpdates['orders/' + newOrder.id] = stripUndefined(newOrder);
+orderUpdates['items/' + item.id + '/stock'] = nextStock;
+
+runSave(this, '신청 중...', function() {
+return updateRoot(orderUpdates);
+}, function() {
 closeOrderModal();
 renderShop();
 renderOrders();
+sendDiscordOrderNotification(newOrder, totalPrice, pendingCount);
 alert('구매 신청이 완료됐어요!');
+}, function(err) {
+data.orders = data.orders.filter(function(o) { return o.id !== newOrder.id; });
+var curOrderItem = findItem(item.id);
+if (curOrderItem) curOrderItem.stock = prevStock;
+renderShop();
+renderOrders();
+alertSaveFail(err);
+});
 };
 
 document.body.onclick = function(e) {
@@ -2862,50 +3519,115 @@ if (buyerChip) {
 openBuyerDetailModal(buyerChip.getAttribute('data-buyer-detail-nick'));
 return;
 }
+var diamondOrderBtn = t && t.closest ? t.closest('[data-diamond-order]') : null;
+if (diamondOrderBtn) {
+if (!diamondOrderBtn.disabled) openDiamondModal();
+return;
+}
+var diamondAdminBtn = t && t.closest ? t.closest('[data-diamond-admin]') : null;
+if (diamondAdminBtn) {
+if (!diamondAdminBtn.disabled) setView('admin');
+return;
+}
 var orderCard = t && t.closest ? t.closest('[data-order-id]') : null;
 if (orderCard) openOrderModal(orderCard.getAttribute('data-order-id'));
 if (t && t.getAttribute && t.getAttribute('data-done-id')) {
-if (!logged) return;
+if (!logged || isSaving) return;
 var oid = t.getAttribute('data-done-id');
+var doneIdx = -1;
 for (var i = 0; i < data.orders.length; i++) {
-if (data.orders[i].id === oid) {
+if (data.orders[i].id === oid) { doneIdx = i; break; }
+}
+if (doneIdx === -1) return;
+var doneOrder = data.orders[doneIdx];
+var prevDoneOrder = Object.assign({}, doneOrder);
 var doneNow = Date.now();
-data.orders[i].status = '완료';
-data.orders[i].processedTime = formatStamp(doneNow);
-data.orders[i].updated = doneNow;
-recordSale(data.orders[i], doneNow);
-var doneItem = findItem(data.orders[i].itemId);
+doneOrder.status = '완료';
+doneOrder.processedTime = formatStamp(doneNow);
+doneOrder.updated = doneNow;
+var newSaleLog = recordSale(doneOrder, doneNow);
+var doneItem = findItem(doneOrder.itemId);
+var doneItemStockChanged = false;
+var prevDoneItemStock;
 if (doneItem && Number(doneItem.stock) <= 0) {
+prevDoneItemStock = doneItem.stock;
 doneItem.stock = 0;
+doneItemStockChanged = true;
 }
+var doneUpdates = {};
+doneUpdates['orders/' + doneOrder.id] = stripUndefined(doneOrder);
+if (newSaleLog) doneUpdates['salesLog/' + newSaleLog.id] = stripUndefined(newSaleLog);
+if (doneItem && doneItemStockChanged) doneUpdates['items/' + doneItem.id + '/stock'] = 0;
+runSave(t, '', function() {
+return updateRoot(doneUpdates);
+}, function() {
+renderShop(); renderAdmin(); renderOrders();
+alert('주문 완료 처리됐어요!');
+}, function(err) {
+for (var x = 0; x < data.orders.length; x++) {
+if (data.orders[x].id === prevDoneOrder.id) { data.orders[x] = prevDoneOrder; break; }
 }
+if (newSaleLog) data.salesLog = data.salesLog.filter(function(s) { return s.id !== newSaleLog.id; });
+if (doneItem && doneItemStockChanged) {
+var curDoneItem = findItem(doneItem.id);
+if (curDoneItem) curDoneItem.stock = prevDoneItemStock;
 }
-save(); renderShop(); renderAdmin(); renderOrders();
+renderShop(); renderAdmin(); renderOrders();
+alertSaveFail(err);
+});
+return;
 }
 if (t && t.getAttribute && t.getAttribute('data-cancel-id')) {
-if (!logged) return;
+if (!logged || isSaving) return;
 var cid = t.getAttribute('data-cancel-id');
+var cancelIdx = -1;
 for (var j = 0; j < data.orders.length; j++) {
-var o = data.orders[j];
-if (o.id === cid) {
+if (data.orders[j].id === cid) { cancelIdx = j; break; }
+}
+if (cancelIdx === -1) return;
+var o = data.orders[cancelIdx];
+var cancelIsDiamond = (o.itemId === DIAMOND_ITEM_ID);
+var prevCancelOrder = Object.assign({}, o);
 var it = findItem(o.itemId);
+var prevCancelStock = it ? it.stock : (cancelIsDiamond && data.diamond ? data.diamond.stock : undefined);
 var cancelNow = Date.now();
 if (it) it.stock = Number(it.stock || 0) + Number(o.qty || 0);
+else if (cancelIsDiamond && data.diamond) data.diamond.stock = Number(data.diamond.stock || 0) + Number(o.qty || 0);
 o.status = '취소';
 o.processedTime = formatStamp(cancelNow);
 o.updated = cancelNow;
+var cancelUpdates = {};
+cancelUpdates['orders/' + o.id] = stripUndefined(o);
+if (it) cancelUpdates['items/' + it.id + '/stock'] = it.stock;
+else if (cancelIsDiamond && data.diamond) cancelUpdates['diamond/stock'] = data.diamond.stock;
+runSave(t, '', function() {
+return updateRoot(cancelUpdates);
+}, function() {
+renderShop(); renderDiamond(); renderAdmin(); renderOrders();
+alert('주문이 취소되고 재고가 복구됐어요!');
+}, function(err) {
+for (var y = 0; y < data.orders.length; y++) {
+if (data.orders[y].id === prevCancelOrder.id) { data.orders[y] = prevCancelOrder; break; }
+}
+if (prevCancelStock !== undefined) {
+if (cancelIsDiamond) {
+if (data.diamond) data.diamond.stock = prevCancelStock;
+} else {
+var curCancelItem = findItem(prevCancelOrder.itemId);
+if (curCancelItem) curCancelItem.stock = prevCancelStock;
 }
 }
-save(); renderShop(); renderAdmin(); renderOrders();
+renderShop(); renderDiamond(); renderAdmin(); renderOrders();
+alertSaveFail(err);
+});
+return;
 }
 if (t && t.getAttribute && t.getAttribute('data-buyer-cancel-id')) {
+if (isSaving) return;
 var bcid = t.getAttribute('data-buyer-cancel-id');
 var targetOrder = null;
 for (var k = 0; k < data.orders.length; k++) {
-if (data.orders[k].id === bcid) {
-targetOrder = data.orders[k];
-break;
-}
+if (data.orders[k].id === bcid) { targetOrder = data.orders[k]; break; }
 }
 if (!targetOrder || targetOrder.status !== '대기') return;
 if (!buyerNick || targetOrder.nick !== buyerNick) {
@@ -2914,15 +3636,40 @@ return;
 }
 if (!confirm('"' + targetOrder.itemName + '" 주문을 취소할까요?')) return;
 var bItem = findItem(targetOrder.itemId);
+var buyerCancelIsDiamond = (targetOrder.itemId === DIAMOND_ITEM_ID);
+var prevBuyerCancelOrder = Object.assign({}, targetOrder);
+var prevBuyerCancelStock = bItem ? bItem.stock : (buyerCancelIsDiamond && data.diamond ? data.diamond.stock : undefined);
 var bCancelNow = Date.now();
 if (bItem) bItem.stock = Number(bItem.stock || 0) + Number(targetOrder.qty || 0);
+else if (buyerCancelIsDiamond && data.diamond) data.diamond.stock = Number(data.diamond.stock || 0) + Number(targetOrder.qty || 0);
 targetOrder.status = '취소';
 targetOrder.processedTime = formatStamp(bCancelNow);
 targetOrder.updated = bCancelNow;
-save();
-renderShop();
-renderOrders();
+var buyerCancelUpdates = {};
+buyerCancelUpdates['orders/' + targetOrder.id] = stripUndefined(targetOrder);
+if (bItem) buyerCancelUpdates['items/' + bItem.id + '/stock'] = bItem.stock;
+else if (buyerCancelIsDiamond && data.diamond) buyerCancelUpdates['diamond/stock'] = data.diamond.stock;
+runSave(t, '', function() {
+return updateRoot(buyerCancelUpdates);
+}, function() {
+renderShop(); renderDiamond(); renderOrders();
 alert('주문이 취소되고 재고가 복구됐어요.');
+}, function(err) {
+for (var z = 0; z < data.orders.length; z++) {
+if (data.orders[z].id === prevBuyerCancelOrder.id) { data.orders[z] = prevBuyerCancelOrder; break; }
+}
+if (prevBuyerCancelStock !== undefined) {
+if (buyerCancelIsDiamond) {
+if (data.diamond) data.diamond.stock = prevBuyerCancelStock;
+} else {
+var curBuyerItem = findItem(prevBuyerCancelOrder.itemId);
+if (curBuyerItem) curBuyerItem.stock = prevBuyerCancelStock;
+}
+}
+renderShop(); renderDiamond(); renderOrders();
+alertSaveFail(err);
+});
+return;
 }
 };
 
@@ -2932,7 +3679,7 @@ rootRef.on('value', function(snap) {
 var val = snap.val();
 if (!val && !initialized) {
 initialized = true;
-save();
+saveInitialData();
 return;
 }
 initialized = true;
@@ -2952,9 +3699,11 @@ data.header = val.header && typeof val.header === 'object'
 data.webhookUrl = typeof val.webhookUrl === 'string' && val.webhookUrl
 ? val.webhookUrl
 : DEFAULT_DISCORD_WEBHOOK_URL;
+data.diamond = normalizeDiamond(val.diamond);
 
 renderNotice();
 renderHeader();
+renderDiamond();
 renderShop();
 renderOrders();
 if (logged) renderAdmin();
@@ -2970,6 +3719,7 @@ fillCats();
 syncBuyerNickButton();
 renderNotice();
 renderHeader();
+renderDiamond();
 renderShop();
 syncAdminView();
 if (!buyerNick) {
