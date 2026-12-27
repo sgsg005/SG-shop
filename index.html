@@ -68,7 +68,7 @@ white-space:nowrap;
 animation:ribbonFloat 3s ease-in-out infinite;
 }
 
-.wrap{max-width:780px;margin:0 auto;padding:14px 14px 86px}
+.wrap{max-width:1140px;margin:0 auto;padding:14px 14px 86px}
 
 /* 상단 브랜드 바 */
 .brand-bar{
@@ -230,7 +230,7 @@ transform-origin:center bottom;
 }
 .diamond-price{
 font-size:17px;
-font-weight:bold;
+font-weight:400;
 color:var(--ink);
 white-space:nowrap;
 }
@@ -546,7 +546,7 @@ gap:8px;
 grid-column:1/-1;
 }
 
-/* 상품 카드 2열 그리드 */
+/* 상품 카드 그리드: 기본 2열(일반 폰 ~519px) · 좁은 패드 창 3열(520~639px) · Z폴드 펼침·아이패드·PC 4열(640px~) */
 .grid{
 display:grid;
 grid-template-columns:repeat(2,1fr);
@@ -843,19 +843,19 @@ user-select:none;
 pointer-events:none;
 }
 
-/* 관리자 로그인 시에만 표시되는 우측 하단 + 팝업 버튼 */
-.fab-add{
+/* 우측 하단 플로팅 버튼 3종(+ · ↑ · ↓) 공통 규격: 크기·배경·테두리·그림자·글씨·호버 모두 동일 */
+.fab-add,.fab-top,.fab-bottom{
 position:fixed;
 right:18px;
-bottom:18px;
-width:52px;
-height:52px;
+width:50px;
+height:50px;
 padding:0;
 border-radius:999px;
 background:var(--blue-mid);
 border:1.5px solid #b7d1fa;
 color:var(--ink);
-font-size:26px;
+font-size:24px;
+font-weight:bold;
 line-height:1;
 display:flex;
 align-items:center;
@@ -863,37 +863,28 @@ justify-content:center;
 box-shadow:0 8px 20px rgba(79,126,201,.24);
 z-index:80;
 }
-.fab-add:hover:not(:disabled){
+/* 세로 스택(아래→위): ↓(+는 관리자만) → ↑. 손님: ↓·↑ / 관리자: +·↓·↑ */
+.fab-add,.fab-bottom{
+bottom:calc(18px + env(safe-area-inset-bottom, 0px));
+}
+.fab-top{
+bottom:calc(76px + env(safe-area-inset-bottom, 0px));
+}
+.fab-bottom.has-add{
+bottom:calc(76px + env(safe-area-inset-bottom, 0px));
+}
+.fab-top.has-add{
+bottom:calc(134px + env(safe-area-inset-bottom, 0px));
+}
+.fab-add:hover:not(:disabled),.fab-top:hover:not(:disabled),.fab-bottom:hover:not(:disabled){
 background:#c4dcff;
 transform:translateY(-2px) scale(1.04);
 }
-
-/* 맨 위로 버튼: 화살표만 있는 원형 플로팅 버튼 (스크롤 > 280일 때만 표시) */
-.fab-top{
-position:fixed;
-right:18px;
-bottom:calc(18px + env(safe-area-inset-bottom, 0px));
-width:46px;
-height:46px;
-padding:0;
-border-radius:999px;
-background:var(--card);
-border:1.5px solid var(--line);
-color:var(--ink);
-font-size:22px;
-line-height:1;
-display:flex;
-align-items:center;
-justify-content:center;
-box-shadow:0 6px 16px rgba(79,126,201,.22);
-z-index:70;
+.fab-add:active:not(:disabled),.fab-top:active:not(:disabled),.fab-bottom:active:not(:disabled){
+transform:scale(.97);
 }
-.fab-top.has-add{
-bottom:calc(80px + env(safe-area-inset-bottom, 0px));
-}
-.fab-top:hover:not(:disabled){
-background:var(--blue-soft);
-}
+/* 삼성 인터넷 브라우저에서는 ↑·↓ 플로팅 버튼을 숨긴다 (+ 등록 버튼은 유지) */
+.is-samsung-browser .fab-top,.is-samsung-browser .fab-bottom{display:none!important}
 
 /* 상품(items) 노드 도착 전 로딩 표시 */
 .items-loading{
@@ -1342,8 +1333,36 @@ transition-duration:.01ms!important;
 .page-jump-input{width:52px;height:34px;font-size:14px}
 .page-jump-total{font-size:13px}
 .page-jump-btn{min-width:40px}
-.fab-top{right:14px;width:44px;height:44px;font-size:21px}
+.fab-add,.fab-top,.fab-bottom{right:14px}
 .bulk-btn-row>button{padding:9px 8px;min-width:0}
+}
+
+/* 반응형 그리드 열 수 */
+@media(min-width:520px) and (max-width:639px){
+.grid{grid-template-columns:repeat(3,1fr)}
+.item-tags{flex-wrap:wrap;row-gap:4px}
+.item-tags-left{flex-wrap:wrap;row-gap:4px}
+.orig-price,.price,.item-stock{white-space:nowrap}
+}
+@media(min-width:640px){
+.grid{grid-template-columns:repeat(4,1fr)}
+}
+/* 4열 전환 직후(카드 폭 약 144~184px) 좁은 카드 보정: 배지·글씨 최소화 + 태그 줄바꿈 허용 */
+@media(min-width:640px) and (max-width:799px){
+.item-media{margin:6px 6px 0;border-radius:14px}
+.itembody{padding:8px 8px 10px}
+.item-title-row{gap:4px;margin:6px 0 5px}
+.item-title-row h3{font-size:15px}
+.sale-rate-inline{font-size:12px}
+.item-tags{gap:3px;flex-wrap:wrap;row-gap:4px;justify-content:flex-start}
+.item-tags-left{gap:3px;flex-wrap:wrap;row-gap:4px}
+.tag{padding:2px 6px;font-size:11px}
+.item-price-row{gap:4px}
+.price{font-size:15px}
+.orig-price{font-size:12px}
+.item-stock{font-size:12px}
+.orig-price,.price,.item-stock{white-space:nowrap}
+.sale-ribbon-badge{padding:2px 7px;font-size:11px}
 }
 
 /* ===== 관리자 상품 일괄 등록 ===== */
@@ -1512,6 +1531,7 @@ transition-duration:.01ms!important;
 
 <button id="openRegisterModalBtn" type="button" class="fab-add hidden" aria-label="아이템 등록 팝업 열기" title="아이템 등록">+</button>
 <button id="backToTopBtn" type="button" class="fab-top hidden" aria-label="맨 위로 이동" title="맨 위로">↑</button>
+<button id="goToBottomBtn" type="button" class="fab-bottom hidden" aria-label="맨 아래로 이동" title="맨 아래로">↓</button>
 
 <!-- 구매자: 내가 지불할 금액 상세 팝업 -->
 <div id="myPayDetailModal" class="modal-backdrop hidden">
@@ -1830,6 +1850,11 @@ var DEFAULT_DISCORD_WEBHOOK_URL = '';
 /* 관리자 UID: Firebase Authentication 사용자 중 이 UID 인 계정만 관리자로 인정한다. */
 var ADMIN_UID = 'iy62usUKL3cccY53jjrrDCZtDBG2';
 var BUYER_NICK_KEY = 'pixel_shop_buyer_nick_v1';
+try {
+if (/SamsungBrowser/i.test(navigator.userAgent || '')) {
+document.documentElement.classList.add('is-samsung-browser');
+}
+} catch (e) {}
 var ITEMS_PER_PAGE = 40;
 var ITEM_CATS = ['모자','머리','눈','코스튬','페이스웨어','입장식','데코','스카프','핸드헬드','날개','망토','비지','꼬리','펫알','기타','경관','누충셋'];
 var DIAMOND_ITEM_ID = 'diamond';
@@ -1913,9 +1938,14 @@ return Math.round((base * (100 - rate)) / 100);
 
 function updateBackToTopVisibility() {
 var btn = document.getElementById('backToTopBtn');
-if (!btn) return;
+var bottomBtn = document.getElementById('goToBottomBtn');
 var y = (typeof window.scrollY === 'number') ? window.scrollY : (window.pageYOffset || 0);
-btn.classList.toggle('hidden', !(y > 280));
+var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+var docEl = document.documentElement;
+var bodyEl = document.body;
+var scrollHeight = Math.max(docEl ? docEl.scrollHeight : 0, bodyEl ? bodyEl.scrollHeight : 0);
+if (btn) btn.classList.toggle('hidden', !(y > 280));
+if (bottomBtn) bottomBtn.classList.toggle('hidden', !(scrollHeight - vh - y > 200));
 }
 
 function scrollToTopSmooth() {
@@ -1926,9 +1956,21 @@ window.scrollTo(0, 0);
 }
 }
 
+function scrollToBottomSmooth() {
+var top = Math.max(document.documentElement ? document.documentElement.scrollHeight : 0, document.body ? document.body.scrollHeight : 0);
+try {
+window.scrollTo({ top: top, behavior: 'smooth' });
+} catch (e) {
+window.scrollTo(0, top);
+}
+}
+
 document.getElementById('backToTopBtn').onclick = scrollToTopSmooth;
+var goToBottomBtnEl = document.getElementById('goToBottomBtn');
+if (goToBottomBtnEl) goToBottomBtnEl.onclick = scrollToBottomSmooth;
 if (window.addEventListener) {
 window.addEventListener('scroll', updateBackToTopVisibility, { passive: true });
+window.addEventListener('resize', updateBackToTopVisibility, { passive: true });
 }
 updateBackToTopVisibility();
 
@@ -2947,6 +2989,8 @@ var adminToggleBtn = document.getElementById('adminModeToggleBtn');
 if (adminToggleBtn) adminToggleBtn.classList.toggle('hidden', !logged);
 var topBtn = document.getElementById('backToTopBtn');
 if (topBtn) topBtn.classList.toggle('has-add', logged);
+var bottomBtn = document.getElementById('goToBottomBtn');
+if (bottomBtn) bottomBtn.classList.toggle('has-add', logged);
 if (logged) {
 updateWebhookStatus();
 renderAdmin();
@@ -3079,6 +3123,7 @@ renderOrders();
 } else if (viewName === 'admin') {
 syncAdminView();
 }
+updateBackToTopVisibility();
 }
 
 function fillCats() {
@@ -3589,6 +3634,7 @@ priceBlockHtml +
 schedulePageImageLoads(pageList);
 
 renderPagination(totalItems, totalPages);
+updateBackToTopVisibility();
 }
 
 function renderOrders() {
