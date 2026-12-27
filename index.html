@@ -133,7 +133,7 @@ margin-bottom:12px;
 }
 .main-tabs button{
 padding:10px 8px;
-font-size:16px;
+font-size:18px;
 border-radius:18px;
 background:var(--card);
 border:1.5px solid var(--line);
@@ -144,6 +144,7 @@ align-items:center;
 justify-content:center;
 gap:6px;
 min-height:42px;
+white-space:nowrap;
 }
 .main-tabs button:hover:not(:disabled){
 background:var(--blue-soft);
@@ -162,7 +163,7 @@ border:1.5px solid var(--yellow-line);
 border-radius:18px;
 min-height:42px;
 padding:10px 14px;
-font-size:15px;
+font-size:17px;
 line-height:1.4;
 margin-bottom:12px;
 box-shadow:0 3px 10px rgba(96,128,178,.06);
@@ -195,12 +196,12 @@ word-break:break-word;
 
 /* 💎 다이아 판매 박스 (공지 배너 바로 아래 · 1줄 강조형) */
 .diamond-box{
-background:linear-gradient(135deg,#e0f2ff 0%,#ede9fe 100%);
-border:1.5px solid #7ab5ff;
+background:var(--card);
+border:1.5px solid var(--line);
 border-radius:18px;
 padding:11px 14px;
 margin-bottom:12px;
-box-shadow:0 3px 10px rgba(96,128,178,.08);
+box-shadow:0 3px 10px rgba(96,128,178,.06);
 }
 .diamond-head{
 display:flex;
@@ -238,7 +239,7 @@ white-space:nowrap;
 .diamond-guide{
 margin-top:8px;
 padding:8px 10px;
-background:rgba(255,255,255,.78);
+background:var(--blue-soft);
 border:1.5px dashed #93c5fd;
 border-radius:14px;
 font-size:14px;
@@ -252,7 +253,7 @@ width:auto;
 padding:8px 18px;
 border:1.5px solid #93c5fd;
 border-radius:999px;
-background:#ffffff;
+background:#eaf4ff;
 color:#1d4ed8;
 font-size:15px;
 font-weight:bold;
@@ -263,7 +264,7 @@ white-space:nowrap;
 cursor:pointer;
 }
 button.order-btn.diamond-order-btn:hover:not(:disabled){
-background:#f0f7ff;
+background:#dcecff;
 }
 button.order-btn.diamond-order-btn:disabled{
 background:#cbd5e1;
@@ -619,7 +620,7 @@ margin:7px 0 6px;
 }
 .item-title-row h3{
 margin:0;
-font-size:16px;
+font-size:18px;
 line-height:1.3;
 color:var(--ink);
 min-width:0;
@@ -1183,10 +1184,12 @@ touch-action:manipulation;
 }
 .order-input-row{
 display:grid;
-grid-template-columns:1.3fr .7fr;
+grid-template-columns:1fr 1fr;
 gap:10px;
-align-items:start;
+align-items:end;
+margin-bottom:12px;
 }
+.order-input-row>div{min-width:0}
 .order-field-label{
 display:block;
 margin-bottom:5px;
@@ -1201,6 +1204,36 @@ border-radius:16px;
 display:flex;
 justify-content:space-between;
 font-weight:bold;
+}
+/* 구매 모달: [구매 수량 | 결제 금액] 한 줄 배치 · 닉네임은 입장 때 저장한 값을 써서 입력칸을 숨김(요소는 JS용으로 유지) */
+.order-qty-field .select-btn,
+.order-qty-field input{
+height:48px;
+min-width:0;
+}
+.order-nick-field{display:none}
+.order-input-row .modal-total{
+margin:0;
+min-width:0;
+height:48px;
+padding:2px 12px;
+border-radius:15px;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:flex-start;
+gap:0;
+line-height:1.2;
+}
+.order-total-label{
+font-weight:normal;
+white-space:nowrap;
+}
+.order-total-value{
+white-space:nowrap;
+max-width:100%;
+overflow:hidden;
+text-overflow:ellipsis;
 }
 
 /* 누른 버튼 바로 아래에 딱 붙는 작은 드롭다운 메뉴 */
@@ -1290,7 +1323,7 @@ transition-duration:.01ms!important;
 .item-media{margin:7px 7px 0;border-radius:14px}
 .item img,.placeholder{font-size:36px}
 .itembody{padding:9px 10px 11px}
-.item-title-row h3{font-size:15px}
+.item-title-row h3{font-size:17px}
 .item-tags{gap:3px}
 .item-tags-left{gap:3px}
 .tag{padding:2px 6px;font-size:11px}
@@ -1581,18 +1614,18 @@ transition-duration:.01ms!important;
 </div>
 <div id="modalSummary" class="modal-summary"></div>
 <div class="order-input-row">
-<div>
-<label class="muted order-field-label" for="orderNick">게임 닉네임 (#번호 필수)</label>
-<input id="orderNick" placeholder="예: 설기#005" maxlength="30">
-</div>
-<div>
+<div class="order-qty-field">
 <label class="muted order-field-label" for="orderQty">구매 수량</label>
 <span class="select-field"><select id="orderQty"><option value="1">1</option></select></span>
 </div>
+<div class="modal-total order-total-box">
+<span class="muted order-total-label">결제 금액</span>
+<span id="orderTotalPrice" class="order-total-value">0원</span>
 </div>
-<div class="modal-total">
-<span>결제 금액</span>
-<span id="orderTotalPrice">0원</span>
+<div class="order-nick-field hidden" hidden aria-hidden="true">
+<label class="muted order-field-label" for="orderNick">게임 닉네임 (#번호 필수)</label>
+<input id="orderNick" placeholder="예: 설기#005" maxlength="30">
+</div>
 </div>
 <button id="submitOrderBtn" type="button" class="order-btn" style="width:100%">신청하기</button>
 </div>
@@ -1607,18 +1640,18 @@ transition-duration:.01ms!important;
 </div>
 <div id="diamondModalSummary" class="modal-summary"></div>
 <div class="order-input-row">
-<div>
-<label class="muted order-field-label" for="diamondNick">게임 닉네임 (#번호 필수)</label>
-<input id="diamondNick" placeholder="예: 설기#005" maxlength="30">
-</div>
-<div>
+<div class="order-qty-field">
 <label class="muted order-field-label" for="diamondQty">구매 수량</label>
 <input id="diamondQty" type="number" min="1" step="1" inputmode="numeric" value="1" placeholder="예: 100">
 </div>
+<div class="modal-total order-total-box">
+<span class="muted order-total-label">결제 금액</span>
+<span id="diamondTotalPrice" class="order-total-value">0원</span>
 </div>
-<div class="modal-total">
-<span>결제 금액</span>
-<span id="diamondTotalPrice">0원</span>
+<div class="order-nick-field hidden" hidden aria-hidden="true">
+<label class="muted order-field-label" for="diamondNick">게임 닉네임 (#번호 필수)</label>
+<input id="diamondNick" placeholder="예: 설기#005" maxlength="30">
+</div>
 </div>
 <button id="diamondSubmitBtn" type="button" class="order-btn" style="width:100%">신청하기</button>
 </div>
@@ -3228,7 +3261,8 @@ var d = getDiamondConfig();
 if (!d.enabled || d.price <= 0) { alert('지금은 다이아 판매가 준비 중이에요.'); return; }
 var currentStock = Math.max(0, parseInt(d.stock, 10) || 0);
 if (currentStock < 1) { closeDiamondModal(); return; }
-var nick = document.getElementById('diamondNick').value.trim();
+var diamondNickEl = document.getElementById('diamondNick');
+var nick = ((diamondNickEl && diamondNickEl.value) || '').trim() || buyerNick;
 var qty = parseInt(document.getElementById('diamondQty').value, 10);
 if (!nick) { alert('게임 닉네임을 입력해 주세요.'); return; }
 if (!/#\d+/.test(nick)) {
@@ -5510,7 +5544,8 @@ document.getElementById('submitOrderBtn').onclick = function() {
 var item = findItem(activeOrderItemId);
 var currentStock = item ? Math.max(0, parseInt(item.stock, 10) || 0) : 0;
 if (!item || currentStock < 1) { closeOrderModal(); return; }
-var nick = document.getElementById('orderNick').value.trim();
+var orderNickEl = document.getElementById('orderNick');
+var nick = ((orderNickEl && orderNickEl.value) || '').trim() || buyerNick;
 var qty = parseInt(document.getElementById('orderQty').value, 10);
 if (!nick) { alert('게임 닉네임을 입력해 주세요.'); return; }
 if (!/#\d+/.test(nick)) {
