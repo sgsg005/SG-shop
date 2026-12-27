@@ -1470,11 +1470,11 @@ transition-duration:.01ms!important;
 </div>
 
 <!-- 구매자 진입 시 닉네임 입력 모달 -->
-<div id="buyerNickModal" class="modal-backdrop top-aligned hidden">
+<div id="buyerNickModal" class="modal-backdrop top-aligned hidden" style="background:rgba(25,30,45,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);">
 <div class="modal">
 <div class="modal-head">
-<h3>🐾 구매자 닉네임 입력</h3>
-<button id="closeBuyerNickModalBtn" type="button" class="modal-close">✕</button>
+<h3 id="nickModalAdminTrigger" style="user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:default">🐾 구매자 닉네임 입력</h3>
+<button id="closeBuyerNickModalBtn" type="button" class="modal-close hidden">✕</button>
 </div>
 <div class="formgrid">
 <input id="buyerNickInput" class="wide" placeholder="예: 설기#005" maxlength="30">
@@ -1802,12 +1802,15 @@ function openBuyerNickModal(forceEdit) {
 closePickerModal();
 if (!forceEdit && buyerNick) return;
 var inp = document.getElementById('buyerNickInput');
+var closeBtn = document.getElementById('closeBuyerNickModalBtn');
+if (closeBtn) closeBtn.classList.toggle('hidden', !buyerNick);
 inp.value = buyerNick || '';
 document.getElementById('buyerNickModal').classList.remove('hidden');
 setTimeout(function() { inp.focus(); }, 30);
 }
 
 function closeBuyerNickModal() {
+if (!buyerNick && !logged) return;
 document.getElementById('buyerNickModal').classList.add('hidden');
 }
 
@@ -1918,7 +1921,7 @@ openBuyerNickModal(true);
 };
 document.getElementById('closeBuyerNickModalBtn').onclick = closeBuyerNickModal;
 document.getElementById('buyerNickModal').onclick = function(e) {
-if (e.target === this) closeBuyerNickModal();
+if (e.target === this && buyerNick) closeBuyerNickModal();
 };
 document.getElementById('saveBuyerNickBtn').onclick = saveBuyerNick;
 document.getElementById('buyerNickInput').addEventListener('keydown', function(e) {
@@ -2782,6 +2785,7 @@ var wasLogged = logged;
 logged = isAdmin;
 if (logged) {
 closeMyPayDetailModal();
+closeBuyerNickModal();
 if (!wasLogged) startVisitorsSubscription();
 } else {
 closeRegisterModal();
@@ -3752,16 +3756,17 @@ else setView('admin');
 };
 
 (function() {
-var secretTrigger = document.getElementById('secretAdminTrigger');
-if (!secretTrigger) return;
+var bindSecretAdminTrigger = function(el) {
+if (!el) return;
 var tapCount = 0;
 var tapTimer = null;
-secretTrigger.addEventListener('click', function() {
+el.addEventListener('click', function() {
 tapCount += 1;
 if (tapTimer) clearTimeout(tapTimer);
 if (tapCount >= 5) {
 tapCount = 0;
 tapTimer = null;
+document.getElementById('buyerNickModal').classList.add('hidden');
 setView('admin');
 return;
 }
@@ -3770,6 +3775,9 @@ tapCount = 0;
 tapTimer = null;
 }, 2500);
 });
+};
+bindSecretAdminTrigger(document.getElementById('secretAdminTrigger'));
+bindSecretAdminTrigger(document.getElementById('nickModalAdminTrigger'));
 })();
 
 document.getElementById('search').oninput = function() { currentPage = 1; renderShop(); };
