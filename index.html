@@ -2248,7 +2248,10 @@ canvas.width = w;
 canvas.height = h;
 var ctx = canvas.getContext('2d');
 ctx.drawImage(img, 0, 0, w, h);
-var out = canvas.toDataURL('image/jpeg', quality || 0.85);
+var out = canvas.toDataURL('image/webp', quality || 0.85);
+if (!out || out.indexOf('data:image/webp') !== 0) {
+out = canvas.toDataURL('image/jpeg', quality || 0.85);
+}
 resolve(out || raw);
 } catch (e) {
 resolve(raw);
