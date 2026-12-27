@@ -1919,8 +1919,144 @@ var itemsLoaded = false;
 var ordersLoaded = false;
 var imageCache = {};
 var imageLoading = {};
+var imageCacheVer = {};
 var modalImageCache = {};
 var modalImageLoading = {};
+var modalImageCacheVer = {};
+
+/* ===== 상품 사진 IndexedDB 영구 캐시 =====
+ * DB sgshop_img_cache_v1 · store thumbs(상품 카드) / modals(상세 모달), keyPath id
+ * 레코드 { id, dataUrl, updatedAt, imgVer }.
+ * - IndexedDB 미지원·시크릿 모드·열기 실패·QuotaExceededError 는 조용히 무시하고
+ *   기존 메모리 캐시(imageCache·modalImageCache) + Firebase once('value') 로 폴백한다.
+ * - 읽기: 메모리 hit → 즉시 / miss → IndexedDB hit(버전·7일 TTL 일치) → 메모리 채우고 Firebase 호출 없이 반환 /
+ *   둘 다 miss → Firebase once('value') → 메모리 + IndexedDB 저장.
+ * - items/{id}/imgVer 는 사진이 바뀐 저장(교체·삭제·일괄 채우기·분리) 때 Date.now() 로 갱신되고,
+ *   IndexedDB 레코드의 imgVer 와 다르면 캐시 미스로 보고 다시 받는다(다른 기기에서 사진 교체 대비). */
+var IMG_IDB_NAME = 'sgshop_img_cache_v1';
+var IMG_IDB_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+var imgIdbPromise = null;
+var imgIdbDisabled = false;
+
+function imgIdbOpen() {
+if (imgIdbDisabled) return Promise.resolve(null);
+if (imgIdbPromise) return imgIdbPromise;
+imgIdbPromise = new Promise(function(resolve) {
+var settled = false;
+var timer = null;
+var finish = function(db) {
+if (settled) { if (db) { try { db.close(); } catch (e) {} } return; }
+settled = true;
+if (timer) clearTimeout(timer);
+if (!db) imgIdbDisabled = true;
+resolve(db || null);
+};
+timer = setTimeout(function() { finish(null); }, 3000);
+try {
+if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.open !== 'function') { finish(null); return; }
+var req = indexedDB.open(IMG_IDB_NAME, 1);
+req.onupgradeneeded = function(ev) {
+try {
+var d = ev.target.result;
+if (!d.objectStoreNames.contains('thumbs')) d.createObjectStore('thumbs', { keyPath: 'id' });
+if (!d.objectStoreNames.contains('modals')) d.createObjectStore('modals', { keyPath: 'id' });
+} catch (e) {}
+};
+req.onsuccess = function() {
+var d = req.result;
+try { d.onversionchange = function() { try { d.close(); } catch (e) {} }; } catch (e) {}
+finish(d);
+};
+req.onerror = function(ev) { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (e) {} finish(null); };
+req.onblocked = function(ev) { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (e) {} finish(null); };
+} catch (e) { finish(null); }
+});
+return imgIdbPromise;
+}
+
+function imgIdbGet(storeName, id) {
+return new Promise(function(resolve) {
+try {
+if (!id) { resolve(null); return; }
+imgIdbOpen().then(function(db) {
+if (!db) { resolve(null); return; }
+try {
+var tx = db.transaction(storeName, 'readonly');
+var req = tx.objectStore(storeName).get(String(id));
+req.onsuccess = function() { resolve(req.result || null); };
+req.onerror = function() { resolve(null); };
+tx.onerror = function() {};
+tx.onabort = function() {};
+} catch (e) { resolve(null); }
+}).catch(function() { resolve(null); });
+} catch (e) { resolve(null); }
+});
+}
+
+function imgIdbPut(storeName, id, dataUrl, imgVer) {
+try {
+if (!id) return;
+if (!dataUrl) { imgIdbDelete(storeName, id); return; }
+imgIdbOpen().then(function(db) {
+if (!db) return;
+try {
+var tx = db.transaction(storeName, 'readwrite');
+var req = tx.objectStore(storeName).put({ id: String(id), dataUrl: dataUrl, updatedAt: Date.now(), imgVer: Number(imgVer) || 0 });
+if (req) req.onerror = function(ev) { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (e) {} };
+tx.onerror = function() {};
+tx.onabort = function() {};
+} catch (e) {}
+}).catch(function() {});
+} catch (e) {}
+}
+
+function imgIdbDelete(storeName, id) {
+try {
+if (!id) return;
+imgIdbOpen().then(function(db) {
+if (!db) return;
+try {
+var tx = db.transaction(storeName, 'readwrite');
+var req = tx.objectStore(storeName).delete(String(id));
+if (req) req.onerror = function(ev) { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (e) {} };
+tx.onerror = function() {};
+tx.onabort = function() {};
+} catch (e) {}
+}).catch(function() {});
+} catch (e) {}
+}
+
+function getItemImgVer(item) {
+var n = item ? Number(item.imgVer) : 0;
+return (isFinite(n) && n > 0) ? n : 0;
+}
+
+function isImgIdbRecordUsable(rec, wantVer) {
+if (!rec || typeof rec.dataUrl !== 'string' || !rec.dataUrl) return false;
+var updatedAt = Number(rec.updatedAt) || 0;
+if (!updatedAt || (Date.now() - updatedAt) > IMG_IDB_TTL_MS) return false;
+if ((Number(rec.imgVer) || 0) !== (wantVer || 0)) return false;
+return true;
+}
+
+/* items 구독으로 상품의 imgVer 가 바뀐(다른 기기에서 사진 교체 등) 항목의 메모리 캐시를 비워 다시 받게 한다. */
+function syncImageCacheVersions(items) {
+if (!items || !items.length) return;
+for (var i = 0; i < items.length; i++) {
+var it = items[i];
+if (!it || !it.id) continue;
+var id = String(it.id);
+var ver = getItemImgVer(it);
+if (Object.prototype.hasOwnProperty.call(imageCache, id) && (Number(imageCacheVer[id]) || 0) !== ver) {
+delete imageCache[id];
+delete imageCacheVer[id];
+}
+if (Object.prototype.hasOwnProperty.call(modalImageCache, id) && (Number(modalImageCacheVer[id]) || 0) !== ver) {
+delete modalImageCache[id];
+delete modalImageCacheVer[id];
+}
+}
+}
 
 function normalizeSaleRate(val) {
 var n = parseInt(val, 10);
@@ -2564,30 +2700,65 @@ var keepUnloaded = !newImageDataUrl && !removeImage && !prevImg && !hasCached &&
 var keepUnloadedModal = !newModalImageDataUrl && !removeModalImage && !prevModalImg && !hasModalCached && !!item.hasModalImage;
 payload.hasImage = keepUnloaded ? true : !!img;
 payload.hasModalImage = keepUnloadedModal ? true : !!modalImg;
+/* 사진이 실제로 바뀐 저장(교체·삭제)이면 imgVer 를 올려 다른 기기의 IndexedDB 캐시가 자동으로 새로 받게 한다. */
+var imgChanged = !!(newImageDataUrl || removeImage || newModalImageDataUrl || removeModalImage);
+var nextVer = imgChanged ? Date.now() : getItemImgVer(item);
+if (imgChanged) payload.imgVer = nextVer;
 var updates = {};
 updates['items/' + item.id] = stripUndefined(payload);
 if (!keepUnloaded) updates['itemImages/' + item.id] = img ? img : null;
 if (!keepUnloadedModal) updates['itemModalImages/' + item.id] = modalImg ? modalImg : null;
 /* 저장 직후 items 구독이 로컬 반영으로 다시 그릴 때 itemImages·itemModalImages를 불필요하게 읽지 않도록 먼저 캐시를 맞춰 둔다. */
 var prevCache = imageCache[item.id];
+var prevCacheVer = imageCacheVer[item.id];
 if (!keepUnloaded) {
-if (img) imageCache[item.id] = img;
-else delete imageCache[item.id];
+if (img) {
+imageCache[item.id] = img;
+imageCacheVer[item.id] = nextVer;
+} else {
+delete imageCache[item.id];
+delete imageCacheVer[item.id];
+}
 }
 var prevModalCache = modalImageCache[item.id];
+var prevModalCacheVer = modalImageCacheVer[item.id];
 if (!keepUnloadedModal) {
-if (modalImg) modalImageCache[item.id] = modalImg;
-else delete modalImageCache[item.id];
+if (modalImg) {
+modalImageCache[item.id] = modalImg;
+modalImageCacheVer[item.id] = nextVer;
+} else {
+delete modalImageCache[item.id];
+delete modalImageCacheVer[item.id];
+}
 }
 return updateRoot(updates).then(function() {
 delete imageLoading[item.id];
 delete modalImageLoading[item.id];
+/* 로컬 IndexedDB 캐시도 같은 값으로 갱신·삭제한다(옛 사진이 남지 않게). */
+if (!keepUnloaded) {
+if (img) imgIdbPut('thumbs', item.id, img, nextVer);
+else imgIdbDelete('thumbs', item.id);
+}
+if (!keepUnloadedModal) {
+if (modalImg) imgIdbPut('modals', item.id, modalImg, nextVer);
+else imgIdbDelete('modals', item.id);
+}
 return payload;
 }, function(err) {
-if (hasCached) imageCache[item.id] = prevCache;
-else delete imageCache[item.id];
-if (hasModalCached) modalImageCache[item.id] = prevModalCache;
-else delete modalImageCache[item.id];
+if (hasCached) {
+imageCache[item.id] = prevCache;
+if (prevCacheVer !== undefined) imageCacheVer[item.id] = prevCacheVer; else delete imageCacheVer[item.id];
+} else {
+delete imageCache[item.id];
+delete imageCacheVer[item.id];
+}
+if (hasModalCached) {
+modalImageCache[item.id] = prevModalCache;
+if (prevModalCacheVer !== undefined) modalImageCacheVer[item.id] = prevModalCacheVer; else delete modalImageCacheVer[item.id];
+} else {
+delete modalImageCache[item.id];
+delete modalImageCacheVer[item.id];
+}
 throw err;
 });
 }
@@ -2598,7 +2769,12 @@ var updates = {};
 updates['items/' + id] = null;
 updates['itemImages/' + id] = null;
 updates['itemModalImages/' + id] = null;
-return updateRoot(updates);
+return updateRoot(updates).then(function() {
+imgIdbDelete('thumbs', id);
+imgIdbDelete('modals', id);
+}, function(err) {
+throw err;
+});
 }
 
 /* ===== itemImages 사진 분리 (하위 호환: 기존 it.image 가 있으면 그대로 사용) =====
@@ -2645,53 +2821,101 @@ return '<img id="itemImgLazy_' + key + '" class="item-img-lazy hidden" data-img-
 return '<div class="placeholder">🎁</div>';
 }
 
+/* 사진 1건 로드: 메모리 hit → 즉시 / 메모리 miss → IndexedDB hit → 메모리 채우고 반환(Firebase 호출 0) /
+   둘 다 miss → Firebase itemImages/{id} once('value') → 메모리 + IndexedDB 저장.
+   같은 itemId 를 여러 곳(상품 카드·주문 현황 등)에서 동시에 불러도 in-flight Promise(imageLoading[itemId])를 공유해 Firebase 호출은 1번만 나간다. */
 function loadItemImage(itemId) {
-if (!itemId || Object.prototype.hasOwnProperty.call(imageCache, itemId) || imageLoading[itemId]) return;
-if (!rootRef) return;
-imageLoading[itemId] = true;
-var p;
-try {
-p = rootRef.child('itemImages').child(itemId).once('value');
-} catch (e) {
-imageLoading[itemId] = false;
-return;
+if (!itemId) return Promise.resolve('');
+if (Object.prototype.hasOwnProperty.call(imageCache, itemId)) return Promise.resolve(imageCache[itemId] || '');
+if (imageLoading[itemId] && typeof imageLoading[itemId].then === 'function') return imageLoading[itemId];
+var wantVer = getItemImgVer(findItem(itemId));
+var p = imgIdbGet('thumbs', itemId).then(function(rec) {
+if (Object.prototype.hasOwnProperty.call(imageCache, itemId)) return imageCache[itemId] || '';
+if (isImgIdbRecordUsable(rec, wantVer)) {
+imageCache[itemId] = rec.dataUrl;
+imageCacheVer[itemId] = wantVer;
+applyLoadedItemImage(itemId, rec.dataUrl);
+return rec.dataUrl;
 }
-if (!p || typeof p.then !== 'function') { imageLoading[itemId] = false; return; }
-p.then(function(snap) {
-imageLoading[itemId] = false;
+if (!rootRef) return '';
+return new Promise(function(resolve, reject) {
+var fp;
+try {
+fp = rootRef.child('itemImages').child(itemId).once('value');
+} catch (e) { reject(e); return; }
+if (!fp || typeof fp.then !== 'function') { reject(new Error('Firebase 응답을 받을 수 없어요.')); return; }
+fp.then(function(snap) {
 var val = snap && typeof snap.val === 'function' ? snap.val() : null;
 var dataUrl = typeof val === 'string' ? val : (val && typeof val.image === 'string' ? val.image : '');
-if (!dataUrl) { imageCache[itemId] = ''; return; }
+if (Object.prototype.hasOwnProperty.call(imageCache, itemId)) { resolve(imageCache[itemId] || ''); return; }
+if (!dataUrl) {
+imageCache[itemId] = '';
+imageCacheVer[itemId] = wantVer;
+imgIdbDelete('thumbs', itemId);
+resolve('');
+return;
+}
 imageCache[itemId] = dataUrl;
+imageCacheVer[itemId] = wantVer;
 applyLoadedItemImage(itemId, dataUrl);
-}, function(err) {
-imageLoading[itemId] = false;
-console.error('상품 사진 불러오기 실패(' + itemId + '):', err);
+imgIdbPut('thumbs', itemId, dataUrl, wantVer);
+resolve(dataUrl);
+}, reject);
 });
+}).then(function(dataUrl) {
+if (imageLoading[itemId] === p) delete imageLoading[itemId];
+return dataUrl || '';
+}, function(err) {
+if (imageLoading[itemId] === p) delete imageLoading[itemId];
+console.error('상품 사진 불러오기 실패(' + itemId + '):', err);
+return '';
+});
+imageLoading[itemId] = p;
+return p;
 }
 
 function loadItemModalImage(itemId) {
-if (!itemId || Object.prototype.hasOwnProperty.call(modalImageCache, itemId) || modalImageLoading[itemId]) return;
-if (!rootRef) return;
-modalImageLoading[itemId] = true;
-var p;
-try {
-p = rootRef.child('itemModalImages').child(itemId).once('value');
-} catch (e) {
-modalImageLoading[itemId] = false;
-return;
+if (!itemId) return Promise.resolve('');
+if (Object.prototype.hasOwnProperty.call(modalImageCache, itemId)) return Promise.resolve(modalImageCache[itemId] || '');
+if (modalImageLoading[itemId] && typeof modalImageLoading[itemId].then === 'function') return modalImageLoading[itemId];
+var wantVer = getItemImgVer(findItem(itemId));
+var p = imgIdbGet('modals', itemId).then(function(rec) {
+if (Object.prototype.hasOwnProperty.call(modalImageCache, itemId)) return modalImageCache[itemId] || '';
+if (isImgIdbRecordUsable(rec, wantVer)) {
+modalImageCache[itemId] = rec.dataUrl;
+modalImageCacheVer[itemId] = wantVer;
+refreshOpenOrderModalSummary(itemId);
+return rec.dataUrl;
 }
-if (!p || typeof p.then !== 'function') { modalImageLoading[itemId] = false; return; }
-p.then(function(snap) {
-modalImageLoading[itemId] = false;
+if (!rootRef) return '';
+return new Promise(function(resolve, reject) {
+var fp;
+try {
+fp = rootRef.child('itemModalImages').child(itemId).once('value');
+} catch (e) { reject(e); return; }
+if (!fp || typeof fp.then !== 'function') { reject(new Error('Firebase 응답을 받을 수 없어요.')); return; }
+fp.then(function(snap) {
 var val = snap && typeof snap.val === 'function' ? snap.val() : null;
 var dataUrl = typeof val === 'string' ? val : (val && typeof val.image === 'string' ? val.image : '');
+if (Object.prototype.hasOwnProperty.call(modalImageCache, itemId)) { resolve(modalImageCache[itemId] || ''); return; }
 modalImageCache[itemId] = dataUrl || '';
-if (dataUrl) refreshOpenOrderModalSummary(itemId);
-}, function(err) {
-modalImageLoading[itemId] = false;
-console.error('상품 상세 사진 불러오기 실패(' + itemId + '):', err);
+modalImageCacheVer[itemId] = wantVer;
+if (!dataUrl) { imgIdbDelete('modals', itemId); resolve(''); return; }
+refreshOpenOrderModalSummary(itemId);
+imgIdbPut('modals', itemId, dataUrl, wantVer);
+resolve(dataUrl);
+}, reject);
 });
+}).then(function(dataUrl) {
+if (modalImageLoading[itemId] === p) delete modalImageLoading[itemId];
+return dataUrl || '';
+}, function(err) {
+if (modalImageLoading[itemId] === p) delete modalImageLoading[itemId];
+console.error('상품 상세 사진 불러오기 실패(' + itemId + '):', err);
+return '';
+});
+modalImageLoading[itemId] = p;
+return p;
 }
 
 /* 상세 모달이 현재 이 상품으로 열려 있으면 모달 요약(사진 영역 포함)을 다시 그린다. */
@@ -4236,6 +4460,7 @@ if (idx < targets.length) {
 var it = targets[idx];
 var inlineImage = (typeof it.image === 'string' && it.image) ? it.image : '';
 var inlineModal = (typeof it.modalImage === 'string' && it.modalImage) ? it.modalImage : '';
+var migVer = (inlineImage || inlineModal) ? Date.now() : getItemImgVer(it);
 var updates = {};
 if (inlineImage) {
 updates['itemImages/' + it.id] = inlineImage;
@@ -4247,16 +4472,24 @@ updates['itemModalImages/' + it.id] = inlineModal;
 updates['items/' + it.id + '/modalImage'] = null;
 updates['items/' + it.id + '/hasModalImage'] = true;
 }
+if (inlineImage || inlineModal) updates['items/' + it.id + '/imgVer'] = migVer;
 /* 저장 직후 items 구독 재렌더에서 itemImages·itemModalImages를 다시 읽지 않도록 먼저 캐시한다. */
 var prevImageCached = Object.prototype.hasOwnProperty.call(imageCache, it.id);
 var prevImageCache = imageCache[it.id];
+var prevImageVer = imageCacheVer[it.id];
 var prevModalCached = Object.prototype.hasOwnProperty.call(modalImageCache, it.id);
 var prevModalCache = modalImageCache[it.id];
-if (inlineImage) imageCache[it.id] = inlineImage;
-if (inlineModal) modalImageCache[it.id] = inlineModal;
+var prevModalVer = modalImageCacheVer[it.id];
+if (inlineImage) { imageCache[it.id] = inlineImage; imageCacheVer[it.id] = migVer; }
+else if (prevImageCached) imageCacheVer[it.id] = migVer;
+if (inlineModal) { modalImageCache[it.id] = inlineModal; modalImageCacheVer[it.id] = migVer; }
+else if (prevModalCached) modalImageCacheVer[it.id] = migVer;
 updateRoot(updates).then(function() {
 if (inlineImage) { delete it.image; it.hasImage = true; }
 if (inlineModal) { delete it.modalImage; it.hasModalImage = true; }
+if (inlineImage || inlineModal) it.imgVer = migVer;
+if (inlineImage) imgIdbPut('thumbs', it.id, inlineImage, migVer);
+if (inlineModal) imgIdbPut('modals', it.id, inlineModal, migVer);
 doneCount += 1;
 idx += 1;
 step();
@@ -4265,10 +4498,12 @@ if (inlineImage) {
 if (prevImageCached) imageCache[it.id] = prevImageCache;
 else delete imageCache[it.id];
 }
+if (prevImageCached) { if (prevImageVer !== undefined) imageCacheVer[it.id] = prevImageVer; else delete imageCacheVer[it.id]; }
 if (inlineModal) {
 if (prevModalCached) modalImageCache[it.id] = prevModalCache;
 else delete modalImageCache[it.id];
 }
+if (prevModalCached) { if (prevModalVer !== undefined) modalImageCacheVer[it.id] = prevModalVer; else delete modalImageCacheVer[it.id]; }
 finish(doneCount, err);
 });
 return;
@@ -4381,8 +4616,10 @@ return deleteItemById(delId);
 }, function() {
 data.items = data.items.filter(function(x){ return x.id !== delId; });
 delete imageCache[delId];
+delete imageCacheVer[delId];
 delete imageLoading[delId];
 delete modalImageCache[delId];
+delete modalImageCacheVer[delId];
 delete modalImageLoading[delId];
 closeAdminItemModal();
 renderAdmin();
@@ -5376,13 +5613,22 @@ function runBulkFillPreview() {
 function buildBulkFillUpdates(entry) {
   var id = entry.id;
   var updates = {};
+  var now = 0;
   if (entry.imageDataUrl) {
+    now = now || Date.now();
     updates['items/' + id + '/hasImage'] = true;
     updates['itemImages/' + id] = entry.imageDataUrl;
   }
   if (entry.modalImageDataUrl) {
+    now = now || Date.now();
     updates['items/' + id + '/hasModalImage'] = true;
     updates['itemModalImages/' + id] = entry.modalImageDataUrl;
+  }
+  if (now) {
+    updates['items/' + id + '/imgVer'] = now;
+    entry.__imgVer = now;
+  } else {
+    entry.__imgVer = getItemImgVer(findItem(id));
   }
   if (entry.stock !== null && entry.stock !== undefined) {
     updates['items/' + id + '/stock'] = entry.stock;
@@ -5392,13 +5638,27 @@ function buildBulkFillUpdates(entry) {
 
 function applyBulkFillLocal(entry) {
   var id = entry.id;
-  if (entry.imageDataUrl) imageCache[id] = entry.imageDataUrl;
-  if (entry.modalImageDataUrl) modalImageCache[id] = entry.modalImageDataUrl;
+  var ver = (entry.__imgVer !== undefined) ? entry.__imgVer : getItemImgVer(findItem(id));
+  if (entry.imageDataUrl) {
+    imageCache[id] = entry.imageDataUrl;
+    imageCacheVer[id] = ver;
+    imgIdbPut('thumbs', id, entry.imageDataUrl, ver);
+  } else if (Object.prototype.hasOwnProperty.call(imageCache, id)) {
+    imageCacheVer[id] = ver;
+  }
+  if (entry.modalImageDataUrl) {
+    modalImageCache[id] = entry.modalImageDataUrl;
+    modalImageCacheVer[id] = ver;
+    imgIdbPut('modals', id, entry.modalImageDataUrl, ver);
+  } else if (Object.prototype.hasOwnProperty.call(modalImageCache, id)) {
+    modalImageCacheVer[id] = ver;
+  }
   for (var i = 0; i < data.items.length; i++) {
     var it = data.items[i];
     if (!it || String(it.id) !== String(id)) continue;
     if (entry.imageDataUrl) it.hasImage = true;
     if (entry.modalImageDataUrl) it.hasModalImage = true;
+    if (entry.imageDataUrl || entry.modalImageDataUrl) it.imgVer = ver;
     if (entry.stock !== null && entry.stock !== undefined) it.stock = entry.stock;
     break;
   }
@@ -5931,6 +6191,7 @@ sale: normalizeSaleRate(it.sale)
 });
 });
 itemsLoaded = true;
+try { syncImageCacheVersions(data.items); } catch (e) {}
 renderShop();
 renderOrders();
 if (logged) renderAdmin();
