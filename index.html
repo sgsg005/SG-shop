@@ -1385,10 +1385,10 @@ transition-duration:.01ms!important;
 </div>
 <div id="adminArea" class="hidden">
 <div class="sales-header">
-<h3>상품 사진 분리 (DB 용량 절약)</h3>
+<h3>기존 사진 분리 (DB 용량 절약)</h3>
 <button id="migrateImagesBtn" type="button" class="small primary">기존 사진 분리하기</button>
 </div>
-<div id="migrateImagesStatus" class="muted" style="margin-bottom:16px">기존 상품(items)에 들어 있는 큰 사진(카드 썸네일·상세 모달)을 itemImages·itemModalImages로 옮겨요. Firebase 사용량이 초기화된 뒤에 누르는 걸 추천해요.</div>
+<div id="migrateImagesStatus" class="muted" style="margin-bottom:16px">기존 상품(items)에 들어 있는 큰 사진(카드 썸네일·상세 모달)을 itemImages·itemModalImages로 옮기고, 기존 주문(orders)에 복사 저장된 사진(Data URL)은 지워요. Firebase 사용량이 초기화된 뒤에 누르는 걸 추천해요.</div>
 <hr style="border:0;border-top:1px dashed var(--line);margin:20px 0">
 
 <h3>💬 디스코드 웹훅 주문 알림</h3>
@@ -1750,6 +1750,7 @@ var activeBuyerDetailNick = '';
 var activePickerSelect = null;
 var activePickerBtn = null;
 var itemsLoaded = false;
+var ordersLoaded = false;
 var imageCache = {};
 var imageLoading = {};
 var modalImageCache = {};
@@ -2553,6 +2554,30 @@ for (var i = 0; i < nodes.length; i++) fillLazyImageEl(nodes[i], dataUrl);
 try { refreshOpenOrderModalSummary(itemId); } catch (e) {}
 }
 
+/* 주문 카드 썸네일 HTML.
+ * 1) 기존 주문에 남아 있는 인라인 사진 또는 이미 캐시된 itemImages 사진 → 바로 <img>
+ * 2) 사진은 있는데 아직 캐시 전 → 플레이스홀더 + 숨긴 지연 로드 <img> (allowLoad면 여기서 itemImages/{itemId} once 호출)
+ * 3) 사진 없는 상품·삭제된 상품·다이아 주문 → 기존 플레이스홀더 아이콘(🎁/💎) */
+function buildOrderThumbHtml(o, item, allowLoad) {
+var altName = esc(o.itemName);
+var legacyImg = getOrderLegacyImage(o);
+if (legacyImg) return '<img class="order-thumb" src="' + legacyImg + '" alt="' + altName + '">';
+var iconChar = (o.itemId === DIAMOND_ITEM_ID ? '💎' : '🎁');
+if (!item || !item.id) return '<div class="order-thumb">' + iconChar + '</div>';
+var cachedImg = getItemImageSync(item);
+if (cachedImg) return '<img class="order-thumb" src="' + cachedImg + '" alt="' + altName + '">';
+if (!item.hasImage) return '<div class="order-thumb">' + iconChar + '</div>';
+if (Object.prototype.hasOwnProperty.call(imageCache, item.id)) {
+/* itemImages에 사진이 없던 상품(빈 캐시)은 플레이스홀더만 */
+return '<div class="order-thumb">' + iconChar + '</div>';
+}
+if (allowLoad) loadItemImage(item.id);
+var imgKey = safeImgKey(item.id);
+var phId = 'orderThumbPh_' + safeImgKey(o.id) + '_' + imgKey;
+return '<img class="order-thumb hidden" data-img-id="' + imgKey + '" data-ph-id="' + phId + '" alt="' + altName + '">' +
+'<div class="order-thumb" id="' + phId + '">' + iconChar + '</div>';
+}
+
 function buildOrderModalImgsHtml(item) {
 var name = esc(item.name);
 var thumb = getItemImageSync(item);
@@ -2603,9 +2628,49 @@ imgsHtml +
 '</div>';
 }
 
+/* ===== 주문(orders) 사진 중복 복사 제거 =====
+ * - 주문 레코드에는 사진 Data URL(data:image...)을 복사 저장하지 않고 itemId만 남긴다(화면은 itemImages/{itemId} 재사용).
+ * - 기존 주문에 인라인 사진 필드(image·itemImage 등)가 남아 있으면 그 사진을 우선 보여 주고,
+ *   없으면 itemImages/{itemId} 캐시·지연 로드로 같은 사진을 보여 준다. */
+function getOrderInlineImageKeys(order) {
+var keys = [];
+if (!order || typeof order !== 'object') return keys;
+for (var k in order) {
+if (!Object.prototype.hasOwnProperty.call(order, k)) continue;
+var v = order[k];
+if (typeof v === 'string' && v.indexOf('data:image') === 0) keys.push(k);
+}
+return keys;
+}
+
+function getOrderLegacyImage(order) {
+if (!order || typeof order !== 'object') return '';
+if (typeof order.image === 'string' && order.image) return order.image;
+if (typeof order.itemImage === 'string' && order.itemImage) return order.itemImage;
+if (typeof order.modalImage === 'string' && order.modalImage) return order.modalImage;
+var keys = getOrderInlineImageKeys(order);
+if (keys.length) return order[keys[0]];
+return '';
+}
+
+/* 주문 레코드의 인라인 사진(Data URL) 필드만 떼어 낸 복사본. 주문 본문·상태·금액·날짜는 그대로 보존된다. */
+function stripOrderInlineImages(order) {
+if (!order || typeof order !== 'object') return order;
+var keys = getOrderInlineImageKeys(order);
+if (!keys.length) return order;
+var copy = Object.assign({}, order);
+for (var i = 0; i < keys.length; i++) delete copy[keys[i]];
+return copy;
+}
+
+function removeOrderInlineImagesLocal(order) {
+var keys = getOrderInlineImageKeys(order);
+for (var i = 0; i < keys.length; i++) delete order[keys[i]];
+}
+
 function saveOrder(order) {
 if (!order || !order.id) return Promise.reject(new Error('주문 정보를 찾을 수 없어요.'));
-return writePath('orders/' + order.id, stripUndefined(order));
+return writePath('orders/' + order.id, stripUndefined(stripOrderInlineImages(order)));
 }
 
 function saveSalesLog(log) {
@@ -2788,11 +2853,14 @@ break;
 }
 }
 if (exists) return null;
+var saleImg = order.image || (item ? item.image : '');
+/* 거래 내역(salesLog)에도 사진 Data URL은 복사 저장하지 않는다. */
+if (typeof saleImg === 'string' && saleImg.indexOf('data:image') === 0) saleImg = '';
 var newLog = {
 id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 7),
 orderId: order.id,
 itemName: order.itemName,
-image: order.image || (item ? item.image : ''),
+image: saleImg,
 nick: order.nick,
 qty: qty,
 unitPrice: unitPrice,
@@ -3072,7 +3140,6 @@ var newOrder = {
 id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 7),
 itemId: DIAMOND_ITEM_ID,
 itemName: '💎 ' + orderCleanName,
-image: d.image || '',
 price: unitPrice,
 nick: nick,
 qty: qty,
@@ -3443,12 +3510,12 @@ if (!logged && !document.getElementById('myPayDetailModal').classList.contains('
 openMyPayDetailModal();
 }
 
+/* 주문 현황 탭을 실제로 보고 있을 때만 주문 사진을 itemImages에서 지연 로드한다(첫 로딩·상품 탭에서는 추가 다운로드 0). */
+var loadOrderImagesNow = (currentView === 'orders');
 document.getElementById('publicOrders').innerHTML = pendingList.length ? pendingList.map(function(o, i) {
 var waitNum = String(i + 1);
 var isMyOrder = !!(buyerNick && o.nick === buyerNick);
 var item = findItem(o.itemId);
-var imgSrc = o.image || getItemImageSync(item);
-if (!imgSrc && item && item.hasImage) loadItemImage(item.id);
 var unitPrice = Number(o.price != null ? o.price : (item ? getEffectiveUnitPrice(item) : 0)) || 0;
 var totalPrice = unitPrice * (Number(o.qty) || 1);
 var subHtml = (logged || isMyOrder)
@@ -3458,11 +3525,7 @@ var moneyHtml = (logged || isMyOrder)
 ? '<div class="order-money">' + formatPrice(totalPrice) + '</div>'
 : '';
 var orderTimeText = o.time || (o.created ? formatStamp(o.created) : '-');
-var thumbHtml = imgSrc
-? '<img class="order-thumb" src="' + imgSrc + '" alt="' + esc(o.itemName) + '">'
-: (item && item.hasImage
-? '<img class="order-thumb hidden" data-img-id="' + safeImgKey(item.id) + '" alt="' + esc(o.itemName) + '">'
-: '<div class="order-thumb">' + (o.itemId === DIAMOND_ITEM_ID ? '💎' : '🎁') + '</div>');
+var thumbHtml = buildOrderThumbHtml(o, item, loadOrderImagesNow);
 var controls = '';
 if (logged) {
 controls = '<div class="order-actions">' +
@@ -3905,9 +3968,21 @@ if (hasInlineImage || hasInlineModal) out.push(it);
 return out;
 }
 
+function getOrderTargetsWithInlineImage() {
+var out = [];
+for (var i = 0; i < data.orders.length; i++) {
+var o = data.orders[i];
+if (!o || !o.id) continue;
+if (getOrderInlineImageKeys(o).length) out.push(o);
+}
+return out;
+}
+
 function migrateInlineImages() {
-if (!itemsLoaded) {
-var loadingMsg = '상품 목록을 아직 불러오는 중이에요! 아이템 탭에 상품이 보인 뒤 다시 눌러 주세요.';
+if (!itemsLoaded || !ordersLoaded) {
+var loadingMsg = !itemsLoaded
+? '상품 목록을 아직 불러오는 중이에요! 아이템 탭에 상품이 보인 뒤 다시 눌러 주세요.'
+: '주문 목록을 아직 불러오는 중이에요! 잠시 후 다시 눌러 주세요.';
 var loadingStatusEl = document.getElementById('migrateImagesStatus');
 if (loadingStatusEl) loadingStatusEl.textContent = loadingMsg;
 alert(loadingMsg);
@@ -3916,21 +3991,23 @@ return;
 if (!logged || isSaving) return;
 if (!rootRef) { alert('Firebase에 연결되지 않았어요. 새로고침 후 다시 시도해 주세요.'); return; }
 var targets = getItemsWithInlineImage();
-var total = targets.length;
+var orderTargets = getOrderTargetsWithInlineImage();
 var imageCount = 0;
 var modalCount = 0;
 for (var t = 0; t < targets.length; t++) {
 if (typeof targets[t].image === 'string' && targets[t].image) imageCount += 1;
 if (typeof targets[t].modalImage === 'string' && targets[t].modalImage) modalCount += 1;
 }
+var orderCount = orderTargets.length;
+var total = targets.length + orderCount;
 var statusEl = document.getElementById('migrateImagesStatus');
 var btn = document.getElementById('migrateImagesBtn');
 if (!total) {
-if (statusEl) statusEl.textContent = '분리할 사진이 없어요. 이미 모든 사진이 itemImages·itemModalImages로 분리되어 있어요.';
+if (statusEl) statusEl.textContent = '분리할 사진이 없어요. 이미 모든 상품 사진이 itemImages·itemModalImages로 분리되어 있고, 주문에도 사진 복사본이 없어요.';
 alert('분리할 사진이 없어요. 이미 모든 사진이 분리되어 있어요.');
 return;
 }
-if (!confirm('기존 상품 사진 ' + total + '건(카드 썸네일 ' + imageCount + '건, 상세 모달 ' + modalCount + '건)을 itemImages·itemModalImages로 분리할까요?\n분리가 끝날 때까지 창을 닫지 마세요.')) return;
+if (!confirm('기존 사진 ' + total + '건(상품 카드 썸네일 ' + imageCount + '건, 상품 상세 모달 ' + modalCount + '건, 주문 사진 복사본 ' + orderCount + '건)을 정리할까요?\n상품 사진은 itemImages·itemModalImages로 옮기고, 주문에는 사진 복사본(Data URL)만 지워요. 주문 내용·상태·금액·날짜는 그대로예요.\n정리가 끝날 때까지 창을 닫지 마세요.')) return;
 isSaving = true;
 setBusy(btn, true, '분리 중...');
 var idx = 0;
@@ -3940,16 +4017,21 @@ isSaving = false;
 setBusy(btn, false);
 if (okCount > 0) renderAdmin();
 renderShop();
+renderOrders();
 if (err) {
 if (statusEl) statusEl.textContent = '분리 중 실패: ' + okCount + '/' + total + '건 완료 후 멈췄어요.';
 alert('사진 분리 중 오류가 발생했어요!\n' + okCount + '/' + total + '건까지 완료됐어요.\n' + saveErrorText(err) + '\n잠시 후 "기존 사진 분리하기"를 다시 눌러 이어서 하세요.');
 } else {
-if (statusEl) statusEl.textContent = '사진 ' + total + '건 분리 완료! items에는 글자 정보만, 사진은 itemImages·itemModalImages에 저장됐어요.';
+if (statusEl) statusEl.textContent = '사진 ' + total + '건 분리 완료! 상품 사진은 itemImages·itemModalImages에, 주문 사진 복사본은 지워져서 저장됐어요.';
 alert('기존 사진 ' + total + '건을 모두 분리했어요!');
 }
 };
 var step = function() {
 if (idx >= total) { finish(doneCount, null); return; }
+var progressText = '분리 중 ' + (idx + 1) + '/' + total + '...';
+if (btn) btn.textContent = progressText;
+if (statusEl) statusEl.textContent = progressText;
+if (idx < targets.length) {
 var it = targets[idx];
 var inlineImage = (typeof it.image === 'string' && it.image) ? it.image : '';
 var inlineModal = (typeof it.modalImage === 'string' && it.modalImage) ? it.modalImage : '';
@@ -3964,9 +4046,6 @@ updates['itemModalImages/' + it.id] = inlineModal;
 updates['items/' + it.id + '/modalImage'] = null;
 updates['items/' + it.id + '/hasModalImage'] = true;
 }
-var progressText = '분리 중 ' + (idx + 1) + '/' + total + '...';
-if (btn) btn.textContent = progressText;
-if (statusEl) statusEl.textContent = progressText;
 /* 저장 직후 items 구독 재렌더에서 itemImages·itemModalImages를 다시 읽지 않도록 먼저 캐시한다. */
 var prevImageCached = Object.prototype.hasOwnProperty.call(imageCache, it.id);
 var prevImageCache = imageCache[it.id];
@@ -3989,6 +4068,23 @@ if (inlineModal) {
 if (prevModalCached) modalImageCache[it.id] = prevModalCache;
 else delete modalImageCache[it.id];
 }
+finish(doneCount, err);
+});
+return;
+}
+/* 주문: 인라인 사진 복사본 필드만 null로 지운다. 주문 본문·상태·금액·날짜는 그대로 둔다. */
+var ord = orderTargets[idx - targets.length];
+var ordKeys = getOrderInlineImageKeys(ord);
+var ordUpdates = {};
+for (var k = 0; k < ordKeys.length; k++) {
+ordUpdates['orders/' + ord.id + '/' + ordKeys[k]] = null;
+}
+updateRoot(ordUpdates).then(function() {
+removeOrderInlineImagesLocal(ord);
+doneCount += 1;
+idx += 1;
+step();
+}, function(err) {
 finish(doneCount, err);
 });
 };
@@ -4254,7 +4350,6 @@ var newOrder = {
 id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 7),
 itemId: item.id,
 itemName: item.name,
-image: item.image || '',
 price: unitPrice,
 nick: nick,
 qty: qty,
@@ -4351,12 +4446,13 @@ doneItem.stock = 0;
 doneItemStockChanged = true;
 }
 var doneUpdates = {};
-doneUpdates['orders/' + doneOrder.id] = stripUndefined(doneOrder);
+doneUpdates['orders/' + doneOrder.id] = stripUndefined(stripOrderInlineImages(doneOrder));
 if (newSaleLog) doneUpdates['salesLog/' + newSaleLog.id] = stripUndefined(newSaleLog);
 if (doneItem && doneItemStockChanged) doneUpdates['items/' + doneItem.id + '/stock'] = 0;
 runSave(t, '', function() {
 return updateRoot(doneUpdates);
 }, function() {
+removeOrderInlineImagesLocal(doneOrder);
 renderShop(); renderAdmin(); renderOrders();
 alert('주문 완료 처리됐어요!');
 }, function(err) {
@@ -4393,12 +4489,13 @@ o.status = '취소';
 o.processedTime = formatStamp(cancelNow);
 o.updated = cancelNow;
 var cancelUpdates = {};
-cancelUpdates['orders/' + o.id] = stripUndefined(o);
+cancelUpdates['orders/' + o.id] = stripUndefined(stripOrderInlineImages(o));
 if (it) cancelUpdates['items/' + it.id + '/stock'] = it.stock;
 else if (cancelIsDiamond && data.diamond) cancelUpdates['diamond/stock'] = data.diamond.stock;
 runSave(t, '', function() {
 return updateRoot(cancelUpdates);
 }, function() {
+removeOrderInlineImagesLocal(o);
 renderShop(); renderDiamond(); renderAdmin(); renderOrders();
 alert('주문이 취소되고 재고가 복구됐어요!');
 }, function(err) {
@@ -4442,12 +4539,13 @@ targetOrder.status = '취소';
 targetOrder.processedTime = formatStamp(bCancelNow);
 targetOrder.updated = bCancelNow;
 var buyerCancelUpdates = {};
-buyerCancelUpdates['orders/' + targetOrder.id] = stripUndefined(targetOrder);
+buyerCancelUpdates['orders/' + targetOrder.id] = stripUndefined(stripOrderInlineImages(targetOrder));
 if (bItem) buyerCancelUpdates['items/' + bItem.id + '/stock'] = bItem.stock;
 else if (buyerCancelIsDiamond && data.diamond) buyerCancelUpdates['diamond/stock'] = data.diamond.stock;
 runSave(t, '', function() {
 return updateRoot(buyerCancelUpdates);
 }, function() {
+removeOrderInlineImagesLocal(targetOrder);
 renderShop(); renderDiamond(); renderOrders();
 alert('주문이 취소되고 재고가 복구됐어요.');
 }, function(err) {
@@ -4548,6 +4646,7 @@ updateWebhookStatus();
 });
 subscribeNode('orders', function(val) {
 data.orders = toArray(val);
+ordersLoaded = true;
 renderOrders();
 });
 subscribeNode('salesLog', function(val) {
