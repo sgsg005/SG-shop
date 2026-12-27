@@ -1703,7 +1703,7 @@ transition-duration:.01ms!important;
 <h3>📦 상품 일괄 등록</h3>
 <button id="closeBulkRegisterModalBtn" type="button" class="modal-close">✕</button>
 </div>
-<div class="muted bulk-guide">JSON 목록의 <b>file</b> 이름과 선택한 이미지 파일 이름을 <b>정확히</b> 매칭해 상품을 1건씩 순서대로 등록해요. <b>name·category·grade·file</b>은 필수, <b>price</b>(기본 1)·<b>stock</b>(기본 1)·<b>desc</b>(기본 "")·<b>modalFile</b>은 선택이에요.</div>
+<div class="muted bulk-guide">JSON 목록의 <b>file</b> 이름과 선택한 이미지 파일 이름을 <b>정확히</b> 매칭해 상품을 1건씩 순서대로 등록해요. <b>name·category·grade</b>는 필수, 사진은 <b>file</b> 또는 <b>imageDataUrl</b> 중 하나만 지정해요(둘 다 넣으면 오류). <b>price</b>(기본 1)·<b>stock</b>(기본 1)·<b>desc</b>(기본 "")·<b>modalFile</b>·<b>modalImageDataUrl</b>은 선택이에요.<br><b>.json</b> 파일 1개만으로도 <b>imageDataUrl</b>(<code>data:image/webp;base64,...</code> — webp·jpeg·png·gif만)을 넣어 이미지 파일 첨부 없이 등록할 수 있어요. 목록이 커지니 <b>20~30건 단위</b>로 나눠 올리는 걸 권장해요.</div>
 <div class="formgrid">
 <div class="wide">
 <label class="muted order-field-label" for="bulkJsonFile">JSON 목록 파일 (.json · 선택)</label>
@@ -4449,6 +4449,12 @@ function bulkParseNonNegative(raw, field, label, entryLabel, errors) {
   return n;
 }
 
+/* Data URL 허용 형식: data:image/(webp|jpeg|png|gif);base64,<base64 문자만>. SVG·javascript:·다른 MIME·base64 누락은 불가. */
+var BULK_DATA_URL_RE = /^data:image\/(webp|jpeg|png|gif);base64,[A-Za-z0-9+/=]+$/;
+function isBulkImageDataUrl(value) {
+  return typeof value === 'string' && BULK_DATA_URL_RE.test(value);
+}
+
 /* JSON 항목 배열 + 선택한 이미지 File 목록을 검증·매칭한다(순수 함수, DOM/DB 무관). */
 function validateBulkEntries(rawList, imageFiles, allowOrderFallback) {
   var errors = [];
@@ -4473,14 +4479,12 @@ function validateBulkEntries(rawList, imageFiles, allowOrderFallback) {
       errors.push('선택한 이미지 중 파일 이름이 중복돼요: "' + fn + '" (' + fileCounts[fn] + '장) — 이름이 같으면 어느 사진인지 구분할 수 없어요.');
     }
   });
-  if (!files.length) {
-    errors.push('이미지 파일을 선택해 주세요. (JSON의 file 이름과 정확히 일치해야 해요)');
-  }
-
   var fileRefs = {};
   var modalRefs = {};
   var usedNames = {};
   var fallbackCursor = 0;
+  /* file·modalFile(또는 순서 fallback)처럼 이미지 파일이 필요한 항목이 하나라도 있으면 true. imageDataUrl만 쓰는 목록은 false. */
+  var needsImageFile = false;
 
   for (i = 0; i < rawList.length; i++) {
     var raw = rawList[i];
@@ -4518,11 +4522,30 @@ function validateBulkEntries(rawList, imageFiles, allowOrderFallback) {
       else desc = raw.desc;
     }
 
-    /* file 이름 정확 매칭(대소문자까지 일치). file 생략 시 순서 fallback은 옵션을 켰을 때만 경고와 함께 사용. */
+    /* 사진 소스는 (1) file 이름 정확 매칭(대소문자까지 일치) 또는 (2) imageDataUrl(이미 압축된 Data URL 직접 지정) 중 하나만 허용.
+       imageDataUrl 은 선택 필드이고, 값이 비어 있지 않으면 허용 MIME 형식을 검사해 틀리면 빨간 오류로 차단한다. */
+    var imageDataUrlRaw = raw.imageDataUrl;
+    var imageDataUrl = '';
+    var hasImageDataUrl = false;
+    if (imageDataUrlRaw !== undefined && imageDataUrlRaw !== null && !(typeof imageDataUrlRaw === 'string' && imageDataUrlRaw.trim() === '')) {
+      hasImageDataUrl = true;
+      if (typeof imageDataUrlRaw !== 'string' || !isBulkImageDataUrl(imageDataUrlRaw.trim())) {
+        errors.push(entryLabel + ': imageDataUrl 형식 오류 — data:image/(webp|jpeg|png|gif);base64,... 형식의 이미지 Data URL만 사용할 수 있어요. (SVG·javascript:·다른 MIME·base64 누락은 사용 불가)');
+      } else {
+        imageDataUrl = imageDataUrlRaw.trim();
+      }
+    }
+
+    /* file 이름 정확 매칭(대소문자까지 일치). file 생략 시 순서 fallback은 옵션을 켰을 때만 경고와 함께 사용.
+       imageDataUrl 이 있는 항목은 file 매칭·순서 fallback을 쓰지 않고(file 도 같이 있으면 오류), 선택한 이미지 파일 0장이어도 통과한다. */
     var fileRaw = raw.file;
     var fileName = (fileRaw === undefined || fileRaw === null) ? '' : String(fileRaw).trim();
     var thumbFile = null;
-    if (!fileName) {
+    if (hasImageDataUrl) {
+      if (fileName) {
+        errors.push(entryLabel + ': file 또는 imageDataUrl 중 하나만 지정하세요.');
+      }
+    } else if (!fileName) {
       if (allowOrderFallback) {
         while (fallbackCursor < files.length && usedNames[String(files[fallbackCursor].name).trim()]) fallbackCursor += 1;
         if (fallbackCursor < files.length) {
@@ -4533,14 +4556,17 @@ function validateBulkEntries(rawList, imageFiles, allowOrderFallback) {
           usedNames[fileName] = true;
           fileRefs[fileName] = fileRefs[fileName] || [];
           fileRefs[fileName].push(no);
+          needsImageFile = true;
           warnings.push(entryLabel + ': file 이름이 없어 선택 순서로 "' + fileName + '" 사진을 매칭했어요. (경고: 권장하지 않음 — file 이름을 정확히 적어 주세요)');
         } else {
+          needsImageFile = true;
           errors.push(entryLabel + ': file 이름이 없고, 순서로 매칭할 이미지가 남아 있지 않아요.');
         }
       } else {
-        errors.push(entryLabel + ': file 이름이 비어 있어요. (file 필수 — 선택한 이미지 파일 이름과 정확히 일치하게 적어 주세요)');
+        errors.push(entryLabel + ': file 이름이 비어 있어요. (file 필수 또는 imageDataUrl 제공 — 선택한 이미지 파일 이름과 정확히 일치하게 적거나, imageDataUrl에 이미지 Data URL을 넣어 주세요)');
       }
     } else {
+      needsImageFile = true;
       fileRefs[fileName] = fileRefs[fileName] || [];
       fileRefs[fileName].push(no);
       if (!byName[fileName]) {
@@ -4551,9 +4577,27 @@ function validateBulkEntries(rawList, imageFiles, allowOrderFallback) {
       }
     }
 
+    /* 상세 모달 사진: modalFile 또는 modalImageDataUrl 중 하나만 허용(둘 다 있으면 오류). */
     var modalName = '';
     var modalFileObj = null;
-    if (raw.modalFile !== undefined && raw.modalFile !== null && String(raw.modalFile).trim() !== '') {
+    var modalDataUrlRaw = raw.modalImageDataUrl;
+    var modalDataUrl = '';
+    var hasModalDataUrl = false;
+    if (modalDataUrlRaw !== undefined && modalDataUrlRaw !== null && !(typeof modalDataUrlRaw === 'string' && modalDataUrlRaw.trim() === '')) {
+      hasModalDataUrl = true;
+      if (typeof modalDataUrlRaw !== 'string' || !isBulkImageDataUrl(modalDataUrlRaw.trim())) {
+        errors.push(entryLabel + ': modalImageDataUrl 형식 오류 — data:image/(webp|jpeg|png|gif);base64,... 형식의 이미지 Data URL만 사용할 수 있어요. (SVG·javascript:·다른 MIME·base64 누락은 사용 불가)');
+      } else {
+        modalDataUrl = modalDataUrlRaw.trim();
+      }
+    }
+    var hasModalFile = raw.modalFile !== undefined && raw.modalFile !== null && String(raw.modalFile).trim() !== '';
+    if (hasModalDataUrl) {
+      if (hasModalFile) {
+        errors.push(entryLabel + ': modalFile 또는 modalImageDataUrl 중 하나만 지정하세요.');
+      }
+    } else if (hasModalFile) {
+      needsImageFile = true;
       modalName = String(raw.modalFile).trim();
       modalRefs[modalName] = modalRefs[modalName] || [];
       modalRefs[modalName].push(no);
@@ -4579,8 +4623,15 @@ function validateBulkEntries(rawList, imageFiles, allowOrderFallback) {
       file: fileName,
       modalFile: modalName,
       thumbFile: thumbFile,
-      modalFileObj: modalFileObj
+      modalFileObj: modalFileObj,
+      thumbDataUrl: imageDataUrl,
+      modalDataUrl: modalDataUrl
     });
+  }
+
+  /* 이미지 파일이 필요한 항목이 있는데 파일을 하나도 선택하지 않았을 때만 안내(Data URL만 쓰는 목록은 파일 0장으로 통과). */
+  if (!files.length && needsImageFile) {
+    errors.push('이미지 파일을 선택해 주세요. (JSON의 file 이름과 정확히 일치해야 해요)');
   }
 
   Object.keys(fileRefs).forEach(function(fn) {
@@ -4641,8 +4692,8 @@ function renderBulkPreview(result) {
       html += '<div class="bulk-preview-row">' +
         '<span class="bulk-preview-no">' + e.no + '</span>' +
         '<span class="bulk-preview-name">' + esc(e.name) + '</span>' +
-        '<span class="bulk-preview-meta">' + esc(e.grade) + ' · ' + esc(e.cat) + ' · ' + esc(formatPrice(e.price)) + ' · 재고 ' + e.stock + ' · ' + esc(e.file) +
-        (e.modalFile ? ' / 상세 ' + esc(e.modalFile) : '') + '</span>' +
+        '<span class="bulk-preview-meta">' + esc(e.grade) + ' · ' + esc(e.cat) + ' · ' + esc(formatPrice(e.price)) + ' · 재고 ' + e.stock + ' · ' + (e.thumbDataUrl ? '[Data URL]' : '[파일: ' + esc(e.file) + ']') +
+        (e.modalDataUrl ? ' / 상세 [Data URL]' : (e.modalFile ? ' / 상세 [파일: ' + esc(e.modalFile) + ']' : '')) + '</span>' +
         '</div>';
     });
     html += '</div>';
@@ -4701,12 +4752,14 @@ function runBulkPreview() {
   });
 }
 
-/* 1건 저장: 기존 단일 등록 핸들러와 같은 순서(사진 압축 → saveItemRecord 분리 저장)를 그대로 쓴다. */
+/* 1건 저장: 기존 단일 등록 핸들러와 같은 순서(사진 압축 → saveItemRecord 분리 저장)를 그대로 쓴다.
+   - entry.thumbDataUrl(imageDataUrl)·entry.modalDataUrl(modalImageDataUrl)은 이미 압축된 Data URL이므로
+     readAndCompressImage 없이 그대로 saveItemRecord에 전달한다.
+   - 없으면 기존처럼 readAndCompressImage(thumbFile 700/0.85, modalFileObj 1400/0.90)를 사용한다. */
 function processBulkEntry(entry) {
-  return Promise.all([
-    readAndCompressImage(entry.thumbFile, 700, 0.85),
-    entry.modalFileObj ? readAndCompressImage(entry.modalFileObj, 1400, 0.90) : Promise.resolve('')
-  ]).catch(function(err) {
+  var thumbPromise = entry.thumbDataUrl ? Promise.resolve(entry.thumbDataUrl) : readAndCompressImage(entry.thumbFile, 700, 0.85);
+  var modalPromise = entry.modalDataUrl ? Promise.resolve(entry.modalDataUrl) : (entry.modalFileObj ? readAndCompressImage(entry.modalFileObj, 1400, 0.90) : Promise.resolve(''));
+  return Promise.all([thumbPromise, modalPromise]).catch(function(err) {
     var imgErr = new Error(err && err.message ? err.message : '이미지 처리 실패');
     imgErr.isImageError = true;
     throw imgErr;
