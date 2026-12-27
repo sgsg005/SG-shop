@@ -1306,6 +1306,28 @@ transition-duration:.01ms!important;
 .page-jump-btn{min-width:40px}
 .fab-top{right:14px;width:44px;height:44px;font-size:21px}
 }
+
+/* ===== 관리자 상품 일괄 등록 ===== */
+.bulk-guide{line-height:1.5;margin-bottom:10px}
+.bulk-fallback-label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);line-height:1.35}
+#bulkJsonInput{min-height:132px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;white-space:pre;overflow-x:auto}
+.bulk-btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.bulk-btn-row>button{flex:1}
+.bulk-error-box{border:1.5px solid #f2b8c6;background:#fff0f4;color:#a3243f;border-radius:16px;padding:10px 12px;font-size:13px;line-height:1.45}
+.bulk-warn-box{border:1.5px solid #e6d49a;background:#fdf7e3;color:#7d6830;border-radius:16px;padding:10px 12px;font-size:13px;line-height:1.45;margin-top:8px}
+.bulk-ok-box{border:1.5px solid #b9dcc4;background:#effaf2;color:#2c6b43;border-radius:16px;padding:10px 12px;font-size:13px;line-height:1.45}
+.bulk-error-title,.bulk-warn-title{font-weight:700;margin-bottom:4px}
+.bulk-msg-list{margin:4px 0 0;padding-left:18px}
+.bulk-msg-list li{margin:2px 0;word-break:break-word}
+.bulk-preview-list{margin-top:8px;max-height:190px;overflow-y:auto;border:1.5px solid var(--line);border-radius:14px;background:#fbfdff;padding:6px 8px}
+.bulk-preview-row{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;padding:4px 2px;border-bottom:1px dashed var(--line);font-size:13px;line-height:1.4}
+.bulk-preview-row:last-child{border-bottom:0}
+.bulk-preview-no{color:var(--muted);min-width:20px}
+.bulk-preview-name{font-weight:700}
+.bulk-preview-meta{color:var(--muted)}
+.bulk-note{color:var(--muted);font-size:13px;line-height:1.45}
+.bulk-progress-track{height:10px;border-radius:999px;background:var(--blue-soft);border:1.5px solid var(--line);overflow:hidden;margin-top:6px}
+.bulk-progress-bar{height:100%;width:0%;background:var(--blue-accent);border-radius:999px;transition:width .18s ease}
 </style>
 </head>
 <body>
@@ -1389,6 +1411,11 @@ transition-duration:.01ms!important;
 <button id="migrateImagesBtn" type="button" class="small primary">기존 사진 분리하기</button>
 </div>
 <div id="migrateImagesStatus" class="muted" style="margin-bottom:16px">기존 상품(items)에 들어 있는 큰 사진(카드 썸네일·상세 모달)을 itemImages·itemModalImages로 옮기고, 기존 주문(orders)에 복사 저장된 사진(Data URL)은 지워요. Firebase 사용량이 초기화된 뒤에 누르는 걸 추천해요.</div>
+<div class="sales-header" style="margin-top:10px">
+<h3>상품 일괄 등록 (관리자 전용)</h3>
+<button id="bulkRegisterBtn" type="button" class="small primary">📦 상품 일괄 등록</button>
+</div>
+<div class="muted" style="margin-bottom:16px">JSON 목록과 이미지 파일을 파일 이름으로 정확히 매칭해 상품을 1건씩 순서대로 등록해요.</div>
 <hr style="border:0;border-top:1px dashed var(--line);margin:20px 0">
 
 <h3>💬 디스코드 웹훅 주문 알림</h3>
@@ -1665,6 +1692,42 @@ transition-duration:.01ms!important;
 <div class="flex" style="margin-top:14px">
 <button id="modalSaveItemBtn" type="button" class="primary">수정 저장</button>
 <button id="modalDeleteItemBtn" type="button" class="danger">아이템 삭제하기</button>
+</div>
+</div>
+</div>
+
+<!-- 관리자: 상품 일괄 등록 (JSON 목록 + 이미지 이름 매칭 → 1건씩 순차 저장) -->
+<div id="bulkRegisterModal" class="modal-backdrop hidden">
+<div class="modal" style="max-width:620px">
+<div class="modal-head">
+<h3>📦 상품 일괄 등록</h3>
+<button id="closeBulkRegisterModalBtn" type="button" class="modal-close">✕</button>
+</div>
+<div class="muted bulk-guide">JSON 목록의 <b>file</b> 이름과 선택한 이미지 파일 이름을 <b>정확히</b> 매칭해 상품을 1건씩 순서대로 등록해요. <b>name·category·grade·file</b>은 필수, <b>price</b>(기본 1)·<b>stock</b>(기본 1)·<b>desc</b>(기본 "")·<b>modalFile</b>은 선택이에요.</div>
+<div class="formgrid">
+<div class="wide">
+<label class="muted order-field-label" for="bulkJsonFile">JSON 목록 파일 (.json · 선택)</label>
+<input id="bulkJsonFile" type="file" accept=".json,application/json">
+</div>
+<div class="wide">
+<label class="muted order-field-label" for="bulkJsonInput">JSON 목록 직접 입력</label>
+<textarea id="bulkJsonInput" rows="6" spellcheck="false" autocapitalize="off" placeholder='[{"name":"달콤한 꿈구름 F","category":"모자","grade":"UR","price":1,"stock":1,"file":"01.jpg","desc":""}]'></textarea>
+</div>
+<div class="wide">
+<label class="muted order-field-label" for="bulkImagesInput">이미지 파일 여러 장 선택 (file 이름과 정확히 일치해야 해요)</label>
+<input id="bulkImagesInput" type="file" accept="image/*" multiple>
+</div>
+<label class="muted bulk-fallback-label wide"><input id="bulkAllowOrderFallback" type="checkbox"> file이 없는 항목은 선택한 이미지 순서대로 매칭 (비권장 · 경고 표시, 기본은 file 필수 매칭)</label>
+<div class="wide" id="bulkMatchSummary"></div>
+<div class="wide bulk-btn-row">
+<button id="bulkPreviewBtn" type="button">미리보기 · 매칭 검사</button>
+<button id="bulkStartBtn" type="button" class="primary" title="실제 등록 시작" disabled>일괄 등록 시작</button>
+</div>
+<div class="wide hidden" id="bulkProgressWrap">
+<div id="bulkProgressText" class="muted">등록 대기 중</div>
+<div class="bulk-progress-track"><div id="bulkProgressBar" class="bulk-progress-bar" style="width:0%" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+</div>
+<div class="wide" id="bulkResult"></div>
 </div>
 </div>
 </div>
@@ -2790,6 +2853,7 @@ if (!wasLogged) startVisitorsSubscription();
 } else {
 closeRegisterModal();
 closeBuyerDetailModal();
+if (!bulkState.running) closeBulkRegisterModal();
 stopVisitorsSubscription();
 }
 syncAdminView();
@@ -4318,6 +4382,520 @@ if (err && err.isImageError) alert(err.message);
 else alertSaveFail(err);
 });
 };
+
+/* ===== 관리자: 상품 일괄 등록 (JSON 목록 + 이미지 파일 이름 매칭 → 1건씩 순차 저장) =====
+ * - 관리자 로그인(logged === true) 상태에서만 열고 실행한다.
+ * - "미리보기 · 매칭 검사"에서 오류 0건일 때만 "일괄 등록 시작" 버튼이 활성화된다.
+ * - 실제 저장은 기존 단일 등록과 똑같이 readAndCompressImage(700, 0.85 / 1400, 0.90) + saveItemRecord
+ *   (items/{id} + itemImages/{id} + 선택 itemModalImages/{id} 분리 저장)를 그대로 재사용한다.
+ * - 1건씩 순차(Promise 체인)로 저장하고, 어느 한 건이라도 실패하면 즉시 중단해
+ *   정확한 성공 건수·중단 항목·오류 내용을 표시한다. */
+var bulkState = {
+  running: false,
+  preview: null
+};
+
+function readBulkTextFile(file) {
+  return new Promise(function(resolve, reject) {
+    if (!file) { resolve(''); return; }
+    var reader = new FileReader();
+    reader.onerror = function() { reject(new Error('파일을 읽을 수 없어요.')); };
+    reader.onload = function() { resolve(String(reader.result || '')); };
+    reader.readAsText(file);
+  });
+}
+
+function setBulkSummaryHtml(html) {
+  var el = document.getElementById('bulkMatchSummary');
+  if (el) el.innerHTML = html;
+}
+
+function setBulkStartEnabled(enabled) {
+  var btn = document.getElementById('bulkStartBtn');
+  if (!btn) return;
+  btn.disabled = !(enabled && !bulkState.running);
+}
+
+function invalidateBulkPreview(msg) {
+  if (bulkState.running) return;
+  bulkState.preview = null;
+  setBulkStartEnabled(false);
+  if (msg) {
+    setBulkSummaryHtml('<div class="bulk-note">' + esc(msg) + '</div>');
+    var resEl = document.getElementById('bulkResult');
+    if (resEl) resEl.innerHTML = '';
+    var txtEl = document.getElementById('bulkProgressText');
+    if (txtEl) txtEl.textContent = '등록 대기 중';
+    var barEl = document.getElementById('bulkProgressBar');
+    if (barEl) { barEl.style.width = '0%'; barEl.setAttribute('aria-valuenow', '0'); }
+  }
+}
+
+function bulkParseNonNegative(raw, field, label, entryLabel, errors) {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === 'boolean' || (typeof raw !== 'number' && typeof raw !== 'string')) {
+    errors.push(entryLabel + ': ' + field + '(' + label + ')는 0 이상의 숫자여야 해요.');
+    return null;
+  }
+  if (typeof raw === 'string' && raw.trim() === '') {
+    errors.push(entryLabel + ': ' + field + '(' + label + ')가 비어 있어요. 0 이상의 숫자를 적어 주세요.');
+    return null;
+  }
+  var n = Number(raw);
+  if (!isFinite(n) || isNaN(n) || n < 0) {
+    errors.push(entryLabel + ': ' + field + '(' + label + ')는 0 이상의 숫자여야 해요. (입력값: ' + String(raw) + ')');
+    return null;
+  }
+  return n;
+}
+
+/* JSON 항목 배열 + 선택한 이미지 File 목록을 검증·매칭한다(순수 함수, DOM/DB 무관). */
+function validateBulkEntries(rawList, imageFiles, allowOrderFallback) {
+  var errors = [];
+  var warnings = [];
+  var entries = [];
+  var files = [];
+  var byName = {};
+  var fileCounts = {};
+  var arr = Array.isArray(imageFiles) ? imageFiles : Array.prototype.slice.call(imageFiles || []);
+  var i;
+  for (i = 0; i < arr.length; i++) {
+    var f = arr[i];
+    if (!f) continue;
+    var fname = String(f.name == null ? '' : f.name).trim();
+    if (!fname) { errors.push('선택한 ' + (i + 1) + '번째 이미지 파일의 이름이 비어 있어요.'); continue; }
+    files.push(f);
+    fileCounts[fname] = (fileCounts[fname] || 0) + 1;
+    if (!byName[fname]) byName[fname] = { file: f, index: files.length - 1 };
+  }
+  Object.keys(fileCounts).forEach(function(fn) {
+    if (fileCounts[fn] > 1) {
+      errors.push('선택한 이미지 중 파일 이름이 중복돼요: "' + fn + '" (' + fileCounts[fn] + '장) — 이름이 같으면 어느 사진인지 구분할 수 없어요.');
+    }
+  });
+  if (!files.length) {
+    errors.push('이미지 파일을 선택해 주세요. (JSON의 file 이름과 정확히 일치해야 해요)');
+  }
+
+  var fileRefs = {};
+  var modalRefs = {};
+  var usedNames = {};
+  var fallbackCursor = 0;
+
+  for (i = 0; i < rawList.length; i++) {
+    var raw = rawList[i];
+    var no = i + 1;
+    var entryLabel = no + '번 항목';
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      errors.push(entryLabel + ': 객체({...}) 형식이 아니에요.');
+      continue;
+    }
+    var name = String(raw.name == null ? '' : raw.name).trim();
+    if (name) entryLabel = no + '번 항목(' + name + ')';
+    else errors.push(entryLabel + ': name(상품명)이 비어 있어요.');
+
+    var category = String(raw.category == null ? '' : raw.category).trim();
+    if (!category) errors.push(entryLabel + ': category(분류)가 비어 있어요.');
+    else if (category !== '가구' && ITEM_CATS.indexOf(category) === -1) {
+      errors.push(entryLabel + ': 잘못된 category "' + category + '" — 사용할 수 있는 분류: ' + ITEM_CATS.join(', ') + ', 가구');
+    }
+
+    var gradeRaw = String(raw.grade == null ? '' : raw.grade).trim();
+    var grade = gradeRaw.toUpperCase();
+    if (!gradeRaw) errors.push(entryLabel + ': grade(등급)가 비어 있어요.');
+    else if (grade !== 'UR' && grade !== 'SR' && grade !== 'R') {
+      errors.push(entryLabel + ': 잘못된 grade "' + gradeRaw + '" — UR, SR, R 중 하나만 가능해요.');
+    }
+
+    var price = bulkParseNonNegative(raw.price, 'price', '가격', entryLabel, errors);
+    if (price === null) price = 1;
+    var stock = bulkParseNonNegative(raw.stock, 'stock', '재고', entryLabel, errors);
+    if (stock === null) stock = 1;
+
+    var desc = '';
+    if (raw.desc !== undefined && raw.desc !== null) {
+      if (typeof raw.desc !== 'string') errors.push(entryLabel + ': desc(설명)는 문자열이어야 해요.');
+      else desc = raw.desc;
+    }
+
+    /* file 이름 정확 매칭(대소문자까지 일치). file 생략 시 순서 fallback은 옵션을 켰을 때만 경고와 함께 사용. */
+    var fileRaw = raw.file;
+    var fileName = (fileRaw === undefined || fileRaw === null) ? '' : String(fileRaw).trim();
+    var thumbFile = null;
+    if (!fileName) {
+      if (allowOrderFallback) {
+        while (fallbackCursor < files.length && usedNames[String(files[fallbackCursor].name).trim()]) fallbackCursor += 1;
+        if (fallbackCursor < files.length) {
+          var assigned = files[fallbackCursor];
+          fallbackCursor += 1;
+          fileName = String(assigned.name).trim();
+          thumbFile = assigned;
+          usedNames[fileName] = true;
+          fileRefs[fileName] = fileRefs[fileName] || [];
+          fileRefs[fileName].push(no);
+          warnings.push(entryLabel + ': file 이름이 없어 선택 순서로 "' + fileName + '" 사진을 매칭했어요. (경고: 권장하지 않음 — file 이름을 정확히 적어 주세요)');
+        } else {
+          errors.push(entryLabel + ': file 이름이 없고, 순서로 매칭할 이미지가 남아 있지 않아요.');
+        }
+      } else {
+        errors.push(entryLabel + ': file 이름이 비어 있어요. (file 필수 — 선택한 이미지 파일 이름과 정확히 일치하게 적어 주세요)');
+      }
+    } else {
+      fileRefs[fileName] = fileRefs[fileName] || [];
+      fileRefs[fileName].push(no);
+      if (!byName[fileName]) {
+        errors.push(entryLabel + ': 매칭 실패 — 선택한 이미지에 "' + fileName + '" 파일이 없어요.');
+      } else {
+        thumbFile = byName[fileName].file;
+        usedNames[fileName] = true;
+      }
+    }
+
+    var modalName = '';
+    var modalFileObj = null;
+    if (raw.modalFile !== undefined && raw.modalFile !== null && String(raw.modalFile).trim() !== '') {
+      modalName = String(raw.modalFile).trim();
+      modalRefs[modalName] = modalRefs[modalName] || [];
+      modalRefs[modalName].push(no);
+      if (!byName[modalName]) {
+        errors.push(entryLabel + ': modalFile 매칭 실패 — 선택한 이미지에 "' + modalName + '" 파일이 없어요.');
+      } else {
+        modalFileObj = byName[modalName].file;
+        usedNames[modalName] = true;
+      }
+    }
+
+    var type = (raw.type === '가구' || category === '가구') ? '가구' : '아이템';
+    var cat = type === '가구' ? '가구' : category;
+    entries.push({
+      no: no,
+      name: name,
+      type: type,
+      cat: cat,
+      grade: grade,
+      price: price,
+      stock: stock,
+      desc: desc,
+      file: fileName,
+      modalFile: modalName,
+      thumbFile: thumbFile,
+      modalFileObj: modalFileObj
+    });
+  }
+
+  Object.keys(fileRefs).forEach(function(fn) {
+    if (fileRefs[fn].length > 1) {
+      errors.push('중복 파일: "' + fn + '"이(가) ' + fileRefs[fn].join('번, ') + '번 항목에서 여러 번 지정됐어요. (한 사진은 한 상품에만 쓸 수 있어요)');
+    }
+  });
+  Object.keys(modalRefs).forEach(function(fn) {
+    if (modalRefs[fn].length > 1) {
+      errors.push('중복 modalFile: "' + fn + '"이(가) ' + modalRefs[fn].join('번, ') + '번 항목에서 여러 번 지정됐어요.');
+    }
+  });
+
+  var unused = [];
+  Object.keys(fileCounts).forEach(function(fn) {
+    if (fileCounts[fn] === 1 && !usedNames[fn]) unused.push(fn);
+  });
+  if (unused.length) {
+    warnings.push('선택했지만 목록에서 쓰지 않은 이미지 ' + unused.length + '장: ' + unused.join(', '));
+  }
+
+  return { ok: errors.length === 0, errors: errors, warnings: warnings, entries: entries, total: rawList.length };
+}
+
+function getBulkSelectedImageFiles() {
+  var input = document.getElementById('bulkImagesInput');
+  var fl = (input && input.files) ? input.files : [];
+  var out = [];
+  for (var i = 0; i < fl.length; i++) out.push(fl[i]);
+  return out;
+}
+
+function readBulkJsonText() {
+  var text = String(document.getElementById('bulkJsonInput').value || '');
+  if (text.replace(/\s+/g, '') !== '') return Promise.resolve(text);
+  var fileInput = document.getElementById('bulkJsonFile');
+  var f = fileInput && fileInput.files && fileInput.files[0];
+  if (f) return readBulkTextFile(f);
+  return Promise.resolve('');
+}
+
+function renderBulkPreview(result) {
+  var html = '';
+  if (result.errors && result.errors.length) {
+    html += '<div class="bulk-error-box"><div class="bulk-error-title">❌ 오류 ' + result.errors.length + '건 — 모두 고치기 전에는 등록할 수 없어요.</div><ul class="bulk-msg-list">';
+    result.errors.forEach(function(msg) { html += '<li>' + esc(msg) + '</li>'; });
+    html += '</ul></div>';
+  }
+  if (result.warnings && result.warnings.length) {
+    html += '<div class="bulk-warn-box"><div class="bulk-warn-title">⚠️ 경고 ' + result.warnings.length + '건</div><ul class="bulk-msg-list">';
+    result.warnings.forEach(function(msg) { html += '<li>' + esc(msg) + '</li>'; });
+    html += '</ul></div>';
+  }
+  if (result.ok) {
+    html += '<div class="bulk-ok-box">✅ 매칭 통과 — 총 ' + result.entries.length + '건 등록 준비 완료</div>';
+    html += '<div class="bulk-preview-list">';
+    result.entries.forEach(function(e) {
+      html += '<div class="bulk-preview-row">' +
+        '<span class="bulk-preview-no">' + e.no + '</span>' +
+        '<span class="bulk-preview-name">' + esc(e.name) + '</span>' +
+        '<span class="bulk-preview-meta">' + esc(e.grade) + ' · ' + esc(e.cat) + ' · ' + esc(formatPrice(e.price)) + ' · 재고 ' + e.stock + ' · ' + esc(e.file) +
+        (e.modalFile ? ' / 상세 ' + esc(e.modalFile) : '') + '</span>' +
+        '</div>';
+    });
+    html += '</div>';
+  }
+  setBulkSummaryHtml(html);
+}
+
+/* 미리보기 · 매칭 검사: JSON 파싱 → 항목/파일 매칭 검증 → 빨간 오류/주황 경고/미리보기 표시.
+   오류 0건일 때만 일괄 등록 시작 버튼을 활성화한다. 결과 Promise를 돌려준다. */
+function runBulkPreview() {
+  if (bulkState.running) {
+    return Promise.resolve({ ok: false, errors: ['이미 일괄 등록이 진행 중이에요.'], warnings: [], entries: [], total: 0 });
+  }
+  if (!logged) {
+    bulkState.preview = null;
+    setBulkStartEnabled(false);
+    setBulkSummaryHtml('<div class="bulk-error-box"><div class="bulk-error-title">🔒 관리자 로그인 후에만 일괄 등록을 쓸 수 있어요.</div></div>');
+    return Promise.resolve({ ok: false, errors: ['관리자 로그인 필요'], warnings: [], entries: [], total: 0 });
+  }
+  return readBulkJsonText().then(function(text) {
+    var errors = [];
+    var warnings = [];
+    var trimmed = String(text || '').replace(/^\uFEFF/, '').trim();
+    var rawList = null;
+    if (!trimmed) {
+      errors.push('JSON 목록이 비어 있어요. 목록을 붙여넣거나 .json 파일을 선택해 주세요.');
+    } else {
+      try {
+        rawList = JSON.parse(trimmed);
+      } catch (e) {
+        errors.push('JSON 파싱 오류: ' + (e && e.message ? e.message : '형식이 올바르지 않아요.'));
+      }
+    }
+    var result;
+    if (errors.length) {
+      result = { ok: false, errors: errors, warnings: warnings, entries: [], total: 0 };
+    } else if (!Array.isArray(rawList)) {
+      result = { ok: false, errors: ['JSON 최상위가 배열([{...}, {...}]) 형식이어야 해요.'], warnings: warnings, entries: [], total: 0 };
+    } else if (rawList.length === 0) {
+      result = { ok: false, errors: ['JSON 목록이 비어 있어요. (0건은 등록할 수 없어요)'], warnings: warnings, entries: [], total: 0 };
+    } else {
+      var fbEl = document.getElementById('bulkAllowOrderFallback');
+      var allowFallback = !!(fbEl && fbEl.checked);
+      result = validateBulkEntries(rawList, getBulkSelectedImageFiles(), allowFallback);
+    }
+    bulkState.preview = result.ok ? result : null;
+    renderBulkPreview(result);
+    setBulkStartEnabled(result.ok);
+    return result;
+  }, function(err) {
+    var result = { ok: false, errors: ['JSON 파일을 읽지 못했어요: ' + saveErrorText(err)], warnings: [], entries: [], total: 0 };
+    bulkState.preview = null;
+    renderBulkPreview(result);
+    setBulkStartEnabled(false);
+    return result;
+  });
+}
+
+/* 1건 저장: 기존 단일 등록 핸들러와 같은 순서(사진 압축 → saveItemRecord 분리 저장)를 그대로 쓴다. */
+function processBulkEntry(entry) {
+  return Promise.all([
+    readAndCompressImage(entry.thumbFile, 700, 0.85),
+    entry.modalFileObj ? readAndCompressImage(entry.modalFileObj, 1400, 0.90) : Promise.resolve('')
+  ]).catch(function(err) {
+    var imgErr = new Error(err && err.message ? err.message : '이미지 처리 실패');
+    imgErr.isImageError = true;
+    throw imgErr;
+  }).then(function(imgs) {
+    var newItem = {
+      id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 7),
+      name: entry.name,
+      type: entry.type,
+      cat: entry.cat,
+      grade: entry.grade,
+      price: entry.price,
+      stock: entry.stock,
+      sale: 0,
+      created: Date.now()
+    };
+    if (entry.desc) newItem.desc = entry.desc;
+    return saveItemRecord(newItem, imgs[0] || '', false, imgs[1] || '', false).then(function(saved) { return saved; });
+  });
+}
+
+function setBulkProgressBar(done, total) {
+  var pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  var barEl = document.getElementById('bulkProgressBar');
+  if (barEl) { barEl.style.width = pct + '%'; barEl.setAttribute('aria-valuenow', String(pct)); }
+}
+
+function updateBulkProgressUi(no, total, name) {
+  var wrapEl = document.getElementById('bulkProgressWrap');
+  if (wrapEl) wrapEl.classList.remove('hidden');
+  var txtEl = document.getElementById('bulkProgressText');
+  if (txtEl) txtEl.textContent = '등록 중 ' + no + '/' + total + ' — ' + name;
+  setBulkProgressBar(no - 1, total);
+}
+
+function setBulkRunningUi(running) {
+  bulkState.running = !!running;
+  var lockIds = ['bulkPreviewBtn', 'closeBulkRegisterModalBtn', 'bulkJsonInput', 'bulkJsonFile', 'bulkImagesInput', 'bulkAllowOrderFallback'];
+  lockIds.forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.disabled = !!running;
+  });
+  var startBtn = document.getElementById('bulkStartBtn');
+  if (startBtn) startBtn.disabled = !!running || !(bulkState.preview && bulkState.preview.ok);
+}
+
+/* 일괄 등록 시작: 반드시 1건씩 순차 처리, 실패 시 즉시 중단. */
+function startBulkRegister() {
+  if (bulkState.running) return Promise.resolve({ started: false, reason: 'running' });
+  if (!logged) {
+    var msg = '관리자 로그인 상태에서만 일괄 등록을 실행할 수 있어요.';
+    var resEl0 = document.getElementById('bulkResult');
+    if (resEl0) resEl0.innerHTML = '<div class="bulk-error-box">🔒 ' + esc(msg) + '</div>';
+    setBulkStartEnabled(false);
+    return Promise.resolve({ started: false, reason: 'not_logged_in', message: msg });
+  }
+  return runBulkPreview().then(function(result) {
+    if (!result || !result.ok) {
+      var resEl1 = document.getElementById('bulkResult');
+      if (resEl1) resEl1.innerHTML = '<div class="bulk-error-box">오류를 먼저 고쳐 주세요. 미리보기 · 매칭 검사에서 오류 0건이어야 등록할 수 있어요.</div>';
+      return { started: false, reason: 'invalid', errors: result ? result.errors : [] };
+    }
+    if (bulkState.running) return { started: false, reason: 'running' };
+    if (!logged) return { started: false, reason: 'not_logged_in' };
+
+    var entries = result.entries.slice();
+    var total = entries.length;
+    bulkState.preview = null;
+    bulkState.running = true;
+    setBulkRunningUi(true);
+
+    var resultBox = document.getElementById('bulkResult');
+    if (resultBox) resultBox.innerHTML = '';
+    var wrapEl = document.getElementById('bulkProgressWrap');
+    if (wrapEl) wrapEl.classList.remove('hidden');
+    var txtEl = document.getElementById('bulkProgressText');
+    if (txtEl) txtEl.textContent = '등록 준비 중… 0/' + total;
+    setBulkProgressBar(0, total);
+    var okCount = 0;
+
+    function next(idx) {
+      if (idx >= total) return Promise.resolve(true);
+      var entry = entries[idx];
+      var no = idx + 1;
+      updateBulkProgressUi(no, total, entry.name);
+      var p;
+      try {
+        p = processBulkEntry(entry);
+      } catch (e) {
+        p = Promise.reject(e);
+      }
+      return p.then(function(saved) {
+        okCount = no;
+        upsertItemLocal(saved);
+        setBulkProgressBar(okCount, total);
+        return next(idx + 1);
+      });
+    }
+
+    return next(0).then(function() {
+      var summary = '일괄 등록 완료! 총 ' + total + '건을 저장했어요.';
+      if (txtEl) txtEl.textContent = '등록 완료 ' + total + '/' + total;
+      setBulkProgressBar(total, total);
+      if (resultBox) resultBox.innerHTML = '<div class="bulk-ok-box">✅ ' + esc(summary) + '</div>';
+      var sumEl = document.getElementById('bulkMatchSummary');
+      if (sumEl) sumEl.innerHTML = '';
+      /* 완료 후 같은 목록으로 실수로 다시 등록되지 않도록 입력칸을 비운다. */
+      var taEl = document.getElementById('bulkJsonInput'); if (taEl) taEl.value = '';
+      var jfEl = document.getElementById('bulkJsonFile'); if (jfEl) jfEl.value = '';
+      var imEl = document.getElementById('bulkImagesInput'); if (imEl) imEl.value = '';
+      var fbEl = document.getElementById('bulkAllowOrderFallback'); if (fbEl) fbEl.checked = false;
+      bulkState.running = false;
+      setBulkRunningUi(false);
+      currentPage = 1;
+      renderShop();
+      renderAdmin();
+      if (!logged) closeBulkRegisterModal();
+      return { started: true, completed: true, okCount: total, total: total, message: summary };
+    }, function(err) {
+      var failedIdx = okCount;
+      var failedEntry = entries[failedIdx] || { name: '알 수 없음' };
+      var failNo = failedIdx + 1;
+      var rangeText = okCount > 0 ? ((okCount === 1 ? '1번' : '1~' + okCount + '번') + ' 저장 완료') : '저장된 상품 없음';
+      var head = failNo + '번(' + failedEntry.name + ')에서 중단됨 (' + rangeText + ')';
+      var errText = saveErrorText(err);
+      if (resultBox) {
+        resultBox.innerHTML = '<div class="bulk-error-box"><div class="bulk-error-title">⛔ ' + esc(head) + '</div>' +
+          '<div>오류: ' + esc(errText) + '</div>' +
+          '<div class="bulk-msg-list">이미 저장된 ' + okCount + '건은 DB에 남아 있어요. 다시 시도할 때는 이미 저장된 건을 JSON 목록에서 빼고 미리보기부터 다시 해 주세요.</div></div>';
+      }
+      if (txtEl) txtEl.textContent = head;
+      bulkState.running = false;
+      setBulkRunningUi(false);
+      renderShop();
+      renderAdmin();
+      if (!logged) closeBulkRegisterModal();
+      return { started: true, completed: false, okCount: okCount, failedNo: failNo, failedName: failedEntry.name, message: head, error: errText };
+    });
+  });
+}
+
+function openBulkRegisterModal() {
+  closePickerModal();
+  playWaterDrop();
+  if (!logged) {
+    setView('admin');
+    return;
+  }
+  if (bulkState.running) return;
+  var m = document.getElementById('bulkRegisterModal');
+  if (m) m.classList.remove('hidden');
+}
+
+function closeBulkRegisterModal() {
+  if (bulkState.running) return;
+  closePickerModal();
+  var m = document.getElementById('bulkRegisterModal');
+  if (m) m.classList.add('hidden');
+}
+
+var bulkRegisterBtnEl = document.getElementById('bulkRegisterBtn');
+if (bulkRegisterBtnEl) bulkRegisterBtnEl.onclick = openBulkRegisterModal;
+var closeBulkRegisterModalBtnEl = document.getElementById('closeBulkRegisterModalBtn');
+if (closeBulkRegisterModalBtnEl) closeBulkRegisterModalBtnEl.onclick = closeBulkRegisterModal;
+var bulkRegisterModalEl = document.getElementById('bulkRegisterModal');
+if (bulkRegisterModalEl) bulkRegisterModalEl.onclick = function(e) { if (e.target === this) closeBulkRegisterModal(); };
+var bulkPreviewBtnEl = document.getElementById('bulkPreviewBtn');
+if (bulkPreviewBtnEl) bulkPreviewBtnEl.onclick = function() { runBulkPreview(); };
+var bulkStartBtnEl = document.getElementById('bulkStartBtn');
+if (bulkStartBtnEl) bulkStartBtnEl.onclick = function() { startBulkRegister(); };
+var bulkJsonInputEl = document.getElementById('bulkJsonInput');
+if (bulkJsonInputEl) bulkJsonInputEl.oninput = function() { invalidateBulkPreview('JSON 목록이 바뀌었어요. 미리보기 · 매칭 검사를 다시 눌러 주세요.'); };
+var bulkJsonFileEl = document.getElementById('bulkJsonFile');
+if (bulkJsonFileEl) bulkJsonFileEl.onchange = function() {
+  invalidateBulkPreview('JSON 파일을 읽는 중…');
+  var f = this.files && this.files[0];
+  if (!f) return;
+  readBulkTextFile(f).then(function(text) {
+    var ta = document.getElementById('bulkJsonInput');
+    if (ta) ta.value = text;
+    invalidateBulkPreview('JSON 파일을 불러왔어요. 미리보기 · 매칭 검사를 눌러 주세요.');
+  }, function(err) {
+    setBulkSummaryHtml('<div class="bulk-error-box">JSON 파일을 읽지 못했어요: ' + esc(saveErrorText(err)) + '</div>');
+    setBulkStartEnabled(false);
+  });
+};
+var bulkImagesInputEl = document.getElementById('bulkImagesInput');
+if (bulkImagesInputEl) bulkImagesInputEl.onchange = function() { invalidateBulkPreview('이미지 선택이 바뀌었어요. 미리보기 · 매칭 검사를 다시 눌러 주세요.'); };
+var bulkAllowOrderFallbackEl = document.getElementById('bulkAllowOrderFallback');
+if (bulkAllowOrderFallbackEl) bulkAllowOrderFallbackEl.onchange = function() { invalidateBulkPreview('매칭 방식이 바뀌었어요. 미리보기 · 매칭 검사를 다시 눌러 주세요.'); };
 
 document.getElementById('orderQty').onchange = function() {
 syncSelectButton(this);
