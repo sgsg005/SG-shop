@@ -1131,6 +1131,19 @@ justify-content:center;
 font-size:40px;
 }
 #modalSummary img.modal-summary-img{cursor:zoom-in}
+/* v29: 상품 소개(desc) 칸 — desc 가 비어 있으면 .hidden 으로 통째로 숨긴다 */
+.modal-item-desc{
+white-space:pre-line;
+background:#f4f8ff;
+border:1.5px solid #dbe6f8;
+border-radius:16px;
+padding:12px 14px;
+margin:10px 0 12px;
+font-size:15px;
+line-height:1.5;
+color:#303c52;
+word-break:break-word;
+}
 .lightbox-backdrop{
 position:fixed;
 inset:0;
@@ -1629,6 +1642,10 @@ input[type="file"]::-webkit-file-upload-button{
 <label class="muted order-field-label" for="pModalImage2">구매 신청 모달 전용 사진 2 (선택)</label>
 <input id="pModalImage2" type="file" accept="image/">
 </div>
+<div class="wide">
+<label class="muted order-field-label" for="regItemDesc">상품 소개 (선택)</label>
+<textarea id="regItemDesc" rows="3" maxlength="500" placeholder="예: 왼쪽: 거미여인 / 오른쪽: 망령의 군주 (비우면 구매창에 안 떠요)"></textarea>
+</div>
 <button id="addItemBtn" type="button" class="primary wide">상품 등록</button>
 </div>
 </div>
@@ -1641,6 +1658,7 @@ input[type="file"]::-webkit-file-upload-button{
 <button id="closeModalBtn" type="button" class="modal-close">✕</button>
 </div>
 <div id="modalSummary" class="modal-summary"></div>
+<div id="modalItemDesc" class="modal-item-desc hidden"></div>
 <div class="order-input-row">
 <div class="order-qty-field">
 <label class="muted order-field-label" for="orderQty">구매 수량</label>
@@ -1770,6 +1788,10 @@ input[type="file"]::-webkit-file-upload-button{
 </div>
 <input id="editModalImage2" type="file" accept="image/">
 <label class="muted" style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:14px"><input id="editRemoveModalImage2" type="checkbox"> 등록된 모달 전용 사진 2 삭제</label>
+</div>
+<div class="wide">
+<label class="muted order-field-label" for="editItemDesc">상품 소개 (선택)</label>
+<textarea id="editItemDesc" rows="3" maxlength="500" placeholder="비우면 구매창에서 소개 칸이 숨겨져요"></textarea>
 </div>
 </div>
 <div class="flex" style="margin-top:14px">
@@ -2730,6 +2752,10 @@ var payload = Object.assign({}, item);
 delete payload.image;
 delete payload.modalImage;
 delete payload.modalImage2;
+/* v29: 상품 소개(desc)는 선택 문자열 — 앞뒤 공백을 정리하고 비어 있으면 필드를 생략한다(기존 상품·규칙 무변경). */
+var descValue = (typeof item.desc === 'string') ? item.desc.trim() : '';
+if (descValue) payload.desc = descValue;
+else delete payload.desc;
 /* 사진이 분리돼 있는데 아직 화면에 안 불러와진 상태(imageCache·modalImageCache 없음)에서 사진을 건드리지 않으면
    기존 itemImages·itemModalImages 를 지우지 않고 그대로 둔다. */
 var keepUnloaded = !newImageDataUrl && !removeImage && !prevImg && !hasCached && !!item.hasImage;
@@ -3774,6 +3800,19 @@ imgsHtml +
 '<div class="item-tags"><div class="item-tags-left"><b>' + esc(item.name) + '</b> <span class="tag ' + getGradeBadgeClass(itemGrade) + '">' + esc(itemGrade) + '</span> <span class="tag">' + esc(item.cat) + '</span>' + (saleRate ? ' <span class="tag ok">SALE ' + saleRate + '%</span>' : '') + '</div></div>' +
 '<div class="muted" style="margin-top:4px">' + priceSummaryHtml + ' · 현재 재고: <b>' + currentStock + '</b>개</div>' +
 '</div>';
+/* v29: 상품 소개(desc) — 비어 있지 않을 때만 보여 주고, 반드시 textContent 로 넣는다(XSS 방지).
+   비어 있으면 이전 상품의 소개가 남지 않도록 비우고 .hidden 유지. */
+var descEl = document.getElementById('modalItemDesc');
+if (descEl) {
+var descText = (typeof item.desc === 'string') ? item.desc.trim() : '';
+if (descText) {
+descEl.textContent = descText;
+descEl.classList.remove('hidden');
+} else {
+descEl.textContent = '';
+descEl.classList.add('hidden');
+}
+}
 }
 
 /* ===== 주문(orders) 사진 중복 복사 제거 =====
@@ -4510,8 +4549,22 @@ html += '<div class="page-info">' + currentPage + ' / ' + totalPages + ' 페이�
 bar.innerHTML = html;
 }
 
+/* v29: 초성 검색 헬퍼 — 한글 음절만 초성으로 바꾸고 나머지 문자는 그대로 둔다. */
+var CHOSUNG = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+function getChosung(str) {
+return String(str == null ? '' : str).replace(/[\uAC00-\uD7A3]/g, function(ch) {
+return CHOSUNG[Math.floor((ch.charCodeAt(0) - 0xAC00) / 588)];
+});
+}
+function isChosungOnly(str) {
+var s = String(str == null ? '' : str).replace(/\s+/g, '');
+return s.length > 0 && /^[\u3131-\u314E]+$/.test(s);
+}
+
 function getFilteredShopItems() {
 var q = document.getElementById('search').value.toLowerCase();
+var qCompact = q.replace(/\s+/g, '');
+var chosungMode = isChosungOnly(q);
 var cat = document.getElementById('categoryFilter').value;
 var grade = document.getElementById('gradeFilter').value;
 var status = document.getElementById('statusFilter').value;
@@ -4522,8 +4575,13 @@ var isSoldOut = Number(x.stock) <= 0;
 var matchStatus = !status || (status === 'soldout' ? isSoldOut : !isSoldOut);
 var itemGrade = normalizeGrade(x.grade);
 var matchGrade = !grade || itemGrade === grade;
+var nameNorm = String(x.name || '').toLowerCase().replace(/\s+/g, '');
+/* 일반 검색어는 띄어쓰기를 무시한 부분 일치, 초성만 입력했으면 초성 비교(둘 다 공백 제거). desc(소개)는 검색하지 않는다. */
+var matchName = qCompact === '' ? true : (chosungMode
+? getChosung(nameNorm).indexOf(qCompact) !== -1
+: nameNorm.indexOf(qCompact) !== -1);
 return (x.type || '아이템') === currentType &&
-String(x.name || '').toLowerCase().indexOf(q) !== -1 &&
+matchName &&
 (!cat || x.cat === cat) &&
 matchGrade &&
 matchStatus;
@@ -4887,6 +4945,7 @@ syncSelectButton(editGrade);
 syncSelectButton(editSale);
 document.getElementById('editPrice').value = item.price;
 document.getElementById('editStock').value = item.stock;
+document.getElementById('editItemDesc').value = (typeof item.desc === 'string') ? item.desc : '';
 document.getElementById('editImage').value = '';
 document.getElementById('editModalImage').value = '';
 var editModalImage2InputEl = document.getElementById('editModalImage2');
@@ -4920,6 +4979,8 @@ if (item.hasModalImage2 && !getItemModalImage2Sync(item)) loadItemModalImage2(it
 
 function closeOrderModal() {
 activeOrderItemId = null;
+var descEl = document.getElementById('modalItemDesc');
+if (descEl) { descEl.textContent = ''; descEl.classList.add('hidden'); }
 document.getElementById('orderModal').classList.add('hidden');
 }
 
@@ -5195,6 +5256,8 @@ if (!logged || !activeAdminItemId) return;
 var item = findItem(activeAdminItemId);
 if (!item) return;
 var name = document.getElementById('editName').value.trim();
+var descInput = document.getElementById('editItemDesc');
+var desc = descInput ? descInput.value.trim() : '';
 var rawPrice = document.getElementById('editPrice').value;
 var rawStock = document.getElementById('editStock').value;
 var price = Number(rawPrice);
@@ -5235,7 +5298,8 @@ cat: type === '가구' ? '가구' : document.getElementById('editCat').value,
 grade: normalizeGrade(document.getElementById('editGrade').value),
 price: price,
 stock: stock,
-sale: normalizeSaleRate(document.getElementById('editSale').value)
+sale: normalizeSaleRate(document.getElementById('editSale').value),
+desc: desc
 });
 return saveItemRecord(updated, imgs[0] || '', removeImage, imgs[1] || '', removeModalImage, undefined, imgs[2] || '', removeModalImage2).then(function(saved) { return saved; });
 });
@@ -5339,6 +5403,8 @@ else alertSaveFail(err);
 document.getElementById('addItemBtn').onclick = function() {
 if (!logged) return;
 var name = document.getElementById('pName').value.trim();
+var regDescInput = document.getElementById('regItemDesc');
+var regDesc = regDescInput ? regDescInput.value.trim() : '';
 var rawPrice = document.getElementById('pPrice').value;
 var rawStock = document.getElementById('pStock').value;
 var price = Number(rawPrice);
@@ -5377,14 +5443,15 @@ grade: grade,
 price: price,
 stock: stock,
 sale: 0,
-created: Date.now()
+created: Date.now(),
+desc: regDesc
 };
 return saveItemRecord(newItem, imgs[0] || '', false, imgs[1] || '', false, undefined, imgs[2] || '', false).then(function(saved) { return saved; });
 });
 }, function(newItem) {
 upsertItemLocal(newItem);
 currentPage = 1;
-['pName','pPrice','pStock','pImage','pModalImage','pModalImage2'].forEach(function(id){ document.getElementById(id).value = ''; });
+['pName','pPrice','pStock','pImage','pModalImage','pModalImage2','regItemDesc'].forEach(function(id){ document.getElementById(id).value = ''; });
 var pGrade = document.getElementById('pGrade');
 pGrade.value = 'SR';
 syncSelectButton(pGrade);
