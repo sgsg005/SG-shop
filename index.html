@@ -247,6 +247,7 @@ font-weight:400;
 }
 .tag.ok.diamond-stock-tag{color:#b84a5e}
 .tag.sold.diamond-stock-tag{color:#5e6e85}
+.diamond-unit{font-size:21px;line-height:1}
 .diamond-guide{
 margin-top:8px;
 padding:8px 10px;
@@ -4220,7 +4221,7 @@ var soldOut = d.stock < 1;
 var ready = d.price > 0 && !soldOut;
 var statusTag = soldOut
 ? '<span class="tag sold diamond-stock-tag">품절</span>'
-: '<span class="tag ok diamond-stock-tag">' + d.stock + '개</span>';
+: '<span class="tag ok diamond-stock-tag">' + d.stock + '<span class="diamond-unit">개</span></span>';
 var btnLabel = logged ? '설정' : (soldOut ? '품절' : (d.price > 0 ? '구매' : '준비 중'));
 var btnAttrs = logged
 ? ' data-diamond-admin="1"'
