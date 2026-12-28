@@ -1468,11 +1468,6 @@ transition-duration:.01ms!important;
 </div>
 <div id="adminArea" class="hidden">
 <div class="sales-header">
-<h3>기존 사진 분리 (DB 용량 절약)</h3>
-<button id="migrateImagesBtn" type="button" class="small primary">기존 사진 분리하기</button>
-</div>
-<div id="migrateImagesStatus" class="muted" style="margin-bottom:16px">기존 상품(items)에 들어 있는 큰 사진(카드 썸네일·상세 모달)을 itemImages·itemModalImages로 옮기고, 기존 주문(orders)에 복사 저장된 사진(Data URL)은 지워요. Firebase 사용량이 초기화된 뒤에 누르는 걸 추천해요.</div>
-<div class="sales-header" style="margin-top:10px">
 <h3>상품 일괄 등록 (관리자 전용)</h3>
 <button id="bulkRegisterBtn" type="button" class="small primary">📦 상품 일괄 등록</button>
 </div>
@@ -1485,16 +1480,11 @@ transition-duration:.01ms!important;
 <hr style="border:0;border-top:1px dashed var(--line);margin:20px 0">
 
 <h3>💬 디스코드 웹훅 주문 알림</h3>
-<div class="formgrid" style="margin-bottom:16px">
-<input id="webhookInput" class="wide" placeholder="디스코드 웹훅 URL (https://discord.com/api/webhooks/...)">
-<div class="webhook-bar wide">
+<div class="muted" style="margin-bottom:10px;line-height:1.7">🔒 디스코드 웹훅 주소는 Cloudflare Worker 비밀 변수(<b>DISCORD_WEBHOOK_URL</b>)로 보호 중이에요. 주문 알림은 Worker(<b>/order-notify</b>)를 거쳐 전송되며, 브라우저에는 웹훅 주소가 노출되지 않아요.</div>
+<div class="webhook-bar wide" style="margin-bottom:16px">
 <div class="webhook-bar-left">
-<span id="webhookStatusText" class="muted">미설정</span>
+<span class="muted">Cloudflare Worker 경유 전송</span>
 <button id="testWebhookBtn" type="button" class="small">테스트 전송</button>
-</div>
-<div class="webhook-bar-right">
-<button id="saveWebhookBtn" type="button" class="small primary">웹훅 저장</button>
-</div>
 </div>
 </div>
 
@@ -1846,7 +1836,6 @@ transition-duration:.01ms!important;
 <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-auth-compat.js"></script>
 <script>
 (function(){
-var DEFAULT_DISCORD_WEBHOOK_URL = '';
 /* 관리자 UID: Firebase Authentication 사용자 중 이 UID 인 계정만 관리자로 인정한다. */
 var ADMIN_UID = 'iy62usUKL3cccY53jjrrDCZtDBG2';
 var BUYER_NICK_KEY = 'pixel_shop_buyer_nick_v1';
@@ -1895,7 +1884,6 @@ orders: [],
 salesLog: [],
 notice: '',
 header: { color: '#eaf2ff', image: '' },
-webhookUrl: DEFAULT_DISCORD_WEBHOOK_URL,
 diamond: { enabled: true, name: '💎 다이아 판매', price: 0, stock: 0, guide: '', image: '' }
 };
 
@@ -2998,6 +2986,7 @@ return r2UrlFromKey(entry.m);
  * - r2t·r2m 은 items/{id} 안에 직접 있으므로 manifest.js 60초 캐시와 무관하게 모든 손님 화면이 0초 만에 R2 직행. */
 var R2_UPLOAD_WORKER = 'https://sgshop-r2-upload.zzo180705.workers.dev';
 var R2_UPLOAD_TIMEOUT_MS = 15000;
+var R2_NOTIFY_TIMEOUT_MS = 10000;
 var R2_UPLOAD_CHUNK_SIZE = 20;
 
 function r2UploadEntryKey(id, kind) {
@@ -3573,10 +3562,6 @@ function saveHeader(header) {
 return writePath('header', stripUndefined(header || { color: '#eaf2ff', image: '' }));
 }
 
-function saveWebhookUrl(url) {
-return writePath('webhookUrl', String(url == null ? '' : url));
-}
-
 function upsertItemLocal(obj) {
 for (var i = 0; i < data.items.length; i++) {
 if (data.items[i].id === obj.id) { data.items[i] = obj; return; }
@@ -3621,26 +3606,52 @@ finish(false, err);
 });
 }
 
-function getWebhookUrl() {
-var saved = String(data.webhookUrl || '').trim();
-if (saved) return saved;
-return String(DEFAULT_DISCORD_WEBHOOK_URL || '').trim();
+/* ===== 디스코드 주문 알림 (v23: Worker 프록시 경유) =====
+ * - 디스코드 웹훅 URL은 Cloudflare Worker 비밀 변수(DISCORD_WEBHOOK_URL)에만 있고, 브라우저에는 내려오지 않는다.
+ * - 브라우저는 Worker(https://...workers.dev/order-notify)에 { content } 만 POST 한다.
+ * - Worker 가 아직 미배포·500·오프라인·타임아웃이어도 주문 접수는 절대 실패하지 않는다(console.warn 만 남김). */
+function notifyDiscordViaWorker(payload) {
+return new Promise(function(resolve) {
+var done = false;
+var timer = null;
+var controller = null;
+var finish = function(result) {
+if (done) return;
+done = true;
+if (timer) clearTimeout(timer);
+resolve(result);
+};
+timer = setTimeout(function() {
+try { if (controller && controller.abort) controller.abort(); } catch (e) {}
+finish({ ok: false, error: 'timeout' });
+}, R2_NOTIFY_TIMEOUT_MS);
+try {
+if (typeof fetch !== 'function') { finish({ ok: false, error: 'no fetch' }); return; }
+if (typeof AbortController !== 'undefined') controller = new AbortController();
+var opts = {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify(payload || {})
+};
+if (controller) opts.signal = controller.signal;
+fetch(R2_UPLOAD_WORKER + '/order-notify', opts).then(function(res) {
+return res.text().then(function(txt) {
+var body = null;
+try { body = txt ? JSON.parse(txt) : null; } catch (e) {}
+if (!res.ok) { finish({ ok: false, status: res.status, error: (body && body.error) || ('HTTP ' + res.status) }); return; }
+finish({ ok: true, status: res.status, data: body });
+});
+}, function(err) {
+finish({ ok: false, error: (err && err.message) ? err.message : 'network error' });
+});
+} catch (e) {
+finish({ ok: false, error: (e && e.message) ? e.message : 'request error' });
 }
-
-function updateWebhookStatus() {
-var inp = document.getElementById('webhookInput');
-var st = document.getElementById('webhookStatusText');
-var url = getWebhookUrl();
-if (inp && document.activeElement !== inp) inp.value = url;
-if (st) {
-st.textContent = url ? '설정됨' : '미설정';
-}
+});
 }
 
 function sendDiscordOrderNotification(order, totalPrice, queueNumber) {
-var url = getWebhookUrl();
-if (!url || url.indexOf('https://discord.com/api/webhooks/') !== 0) return;
-
+if (!order) return;
 var payload = {
 content: '🛍 새 주문이 완료됐어요! (대기 ' + queueNumber + '번)\n' +
 '• 아이템: ' + order.itemName + '\n' +
@@ -3649,14 +3660,9 @@ content: '🛍 새 주문이 완료됐어요! (대기 ' + queueNumber + '번)\n'
 '• 결제 금액: ' + formatPrice(totalPrice) + '\n' +
 '• 주문 시간: ' + order.time
 };
-
-try {
-fetch(url, {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify(payload)
-}).catch(function() {});
-} catch (e) {}
+notifyDiscordViaWorker(payload).then(function(res) {
+if (!res.ok) console.warn('디스코드 주문 알림 전송 실패(주문은 정상 접수됨):', res.error || res.status || 'unknown');
+});
 }
 
 /* Firebase Authentication 상태 반영: 이 UID 의 관리자만 logged=true */
@@ -3690,7 +3696,6 @@ if (topBtn) topBtn.classList.toggle('has-add', logged);
 var bottomBtn = document.getElementById('goToBottomBtn');
 if (bottomBtn) bottomBtn.classList.toggle('has-add', logged);
 if (logged) {
-updateWebhookStatus();
 renderAdmin();
 }
 renderDiamond();
@@ -4519,7 +4524,6 @@ renderNotice();
 renderHeader();
 renderSalesHistory();
 renderVisitors();
-updateWebhookStatus();
 updateDiamondAdminInputs();
 }
 
@@ -4725,44 +4729,16 @@ alertSaveFail(err);
 });
 };
 
-document.getElementById('saveWebhookBtn').onclick = function() {
-var val = document.getElementById('webhookInput').value.trim();
-if (val && val.indexOf('https://discord.com/api/webhooks/') !== 0) {
-alert('올바른 디스코드 웹훅 URL(https://discord.com/api/webhooks/...)을 입력해 주세요.');
-return;
-}
-var prevUrl = data.webhookUrl;
-runSave(this, '저장 중...', function() {
-return saveWebhookUrl(val);
-}, function() {
-data.webhookUrl = val;
-updateWebhookStatus();
-alert('디스코드 웹훅 URL이 실시간 DB에 저장됐어요!');
-}, function(err) {
-data.webhookUrl = prevUrl;
-updateWebhookStatus();
-alertSaveFail(err);
-});
-};
-
 document.getElementById('testWebhookBtn').onclick = function() {
-var val = document.getElementById('webhookInput').value.trim() || getWebhookUrl();
-if (!val || val.indexOf('https://discord.com/api/webhooks/') !== 0) {
-alert('먼저 디스코드 웹훅 URL을 입력해 주세요.');
-return;
-}
-fetch(val, {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ content: '🔔 SHOP 테스트 알림 — 디스코드 웹훅이 정상 연결됐어요!' })
-}).then(function(res) {
+var btn = this;
+if (btn) btn.disabled = true;
+notifyDiscordViaWorker({ content: '🔔 SHOP 테스트 알림 — Cloudflare Worker(/order-notify) 경유 디스코드 웹훅이 정상 연결됐어요!' }).then(function(res) {
+if (btn) btn.disabled = false;
 if (res.ok) {
 alert('디스코드로 테스트 알림을 보냈어요!');
 } else {
-alert('전송 실패(응답 코드: ' + res.status + '). 웹훅 URL을 다시 확인해 주세요.');
+alert('테스트 알림을 보내지 못했어요. (' + (res.error || res.status || 'unknown') + ')\nCloudflare Worker의 DISCORD_WEBHOOK_URL 비밀 변수와 배포 상태를 확인해 주세요.');
 }
-}).catch(function() {
-alert('네트워크 오류로 전송에 실패했어요. 인터넷 연결을 확인해 주세요.');
 });
 };
 
@@ -4853,156 +4829,6 @@ firebase.auth().signOut().then(function() {
 alert('로그아웃에 실패했어요. 잠시 후 다시 시도해 주세요.' + (err && err.code ? ' (' + err.code + ')' : ''));
 });
 };
-
-/* ===== 관리자 1클릭: 기존 items 안의 사진(Data URL)을 itemImages·itemModalImages 로 분리 ===== */
-function getItemsWithInlineImage() {
-var out = [];
-for (var i = 0; i < data.items.length; i++) {
-var it = data.items[i];
-if (!it || !it.id) continue;
-var hasInlineImage = typeof it.image === 'string' && it.image;
-var hasInlineModal = typeof it.modalImage === 'string' && it.modalImage;
-if (hasInlineImage || hasInlineModal) out.push(it);
-}
-return out;
-}
-
-function getOrderTargetsWithInlineImage() {
-var out = [];
-for (var i = 0; i < data.orders.length; i++) {
-var o = data.orders[i];
-if (!o || !o.id) continue;
-if (getOrderInlineImageKeys(o).length) out.push(o);
-}
-return out;
-}
-
-function migrateInlineImages() {
-if (!itemsLoaded || !ordersLoaded) {
-var loadingMsg = !itemsLoaded
-? '상품 목록을 아직 불러오는 중이에요! 아이템 탭에 상품이 보인 뒤 다시 눌러 주세요.'
-: '주문 목록을 아직 불러오는 중이에요! 잠시 후 다시 눌러 주세요.';
-var loadingStatusEl = document.getElementById('migrateImagesStatus');
-if (loadingStatusEl) loadingStatusEl.textContent = loadingMsg;
-alert(loadingMsg);
-return;
-}
-if (!logged || isSaving) return;
-if (!rootRef) { alert('Firebase에 연결되지 않았어요. 새로고침 후 다시 시도해 주세요.'); return; }
-var targets = getItemsWithInlineImage();
-var orderTargets = getOrderTargetsWithInlineImage();
-var imageCount = 0;
-var modalCount = 0;
-for (var t = 0; t < targets.length; t++) {
-if (typeof targets[t].image === 'string' && targets[t].image) imageCount += 1;
-if (typeof targets[t].modalImage === 'string' && targets[t].modalImage) modalCount += 1;
-}
-var orderCount = orderTargets.length;
-var total = targets.length + orderCount;
-var statusEl = document.getElementById('migrateImagesStatus');
-var btn = document.getElementById('migrateImagesBtn');
-if (!total) {
-if (statusEl) statusEl.textContent = '분리할 사진이 없어요. 이미 모든 상품 사진이 itemImages·itemModalImages로 분리되어 있고, 주문에도 사진 복사본이 없어요.';
-alert('분리할 사진이 없어요. 이미 모든 사진이 분리되어 있어요.');
-return;
-}
-if (!confirm('기존 사진 ' + total + '건(상품 카드 썸네일 ' + imageCount + '건, 상품 상세 모달 ' + modalCount + '건, 주문 사진 복사본 ' + orderCount + '건)을 정리할까요?\n상품 사진은 itemImages·itemModalImages로 옮기고, 주문에는 사진 복사본(Data URL)만 지워요. 주문 내용·상태·금액·날짜는 그대로예요.\n정리가 끝날 때까지 창을 닫지 마세요.')) return;
-isSaving = true;
-setBusy(btn, true, '분리 중...');
-var idx = 0;
-var doneCount = 0;
-var finish = function(okCount, err) {
-isSaving = false;
-setBusy(btn, false);
-if (okCount > 0) renderAdmin();
-renderShop();
-renderOrders();
-if (err) {
-if (statusEl) statusEl.textContent = '분리 중 실패: ' + okCount + '/' + total + '건 완료 후 멈췄어요.';
-alert('사진 분리 중 오류가 발생했어요!\n' + okCount + '/' + total + '건까지 완료됐어요.\n' + saveErrorText(err) + '\n잠시 후 "기존 사진 분리하기"를 다시 눌러 이어서 하세요.');
-} else {
-if (statusEl) statusEl.textContent = '사진 ' + total + '건 분리 완료! 상품 사진은 itemImages·itemModalImages에, 주문 사진 복사본은 지워져서 저장됐어요.';
-alert('기존 사진 ' + total + '건을 모두 분리했어요!');
-}
-};
-var step = function() {
-if (idx >= total) { finish(doneCount, null); return; }
-var progressText = '분리 중 ' + (idx + 1) + '/' + total + '...';
-if (btn) btn.textContent = progressText;
-if (statusEl) statusEl.textContent = progressText;
-if (idx < targets.length) {
-var it = targets[idx];
-var inlineImage = (typeof it.image === 'string' && it.image) ? it.image : '';
-var inlineModal = (typeof it.modalImage === 'string' && it.modalImage) ? it.modalImage : '';
-var migVer = (inlineImage || inlineModal) ? Date.now() : getItemImgVer(it);
-var updates = {};
-if (inlineImage) {
-updates['itemImages/' + it.id] = inlineImage;
-updates['items/' + it.id + '/image'] = null;
-updates['items/' + it.id + '/hasImage'] = true;
-}
-if (inlineModal) {
-updates['itemModalImages/' + it.id] = inlineModal;
-updates['items/' + it.id + '/modalImage'] = null;
-updates['items/' + it.id + '/hasModalImage'] = true;
-}
-if (inlineImage || inlineModal) updates['items/' + it.id + '/imgVer'] = migVer;
-/* 저장 직후 items 구독 재렌더에서 itemImages·itemModalImages를 다시 읽지 않도록 먼저 캐시한다. */
-var prevImageCached = Object.prototype.hasOwnProperty.call(imageCache, it.id);
-var prevImageCache = imageCache[it.id];
-var prevImageVer = imageCacheVer[it.id];
-var prevModalCached = Object.prototype.hasOwnProperty.call(modalImageCache, it.id);
-var prevModalCache = modalImageCache[it.id];
-var prevModalVer = modalImageCacheVer[it.id];
-if (inlineImage) { imageCache[it.id] = inlineImage; imageCacheVer[it.id] = migVer; }
-else if (prevImageCached) imageCacheVer[it.id] = migVer;
-if (inlineModal) { modalImageCache[it.id] = inlineModal; modalImageCacheVer[it.id] = migVer; }
-else if (prevModalCached) modalImageCacheVer[it.id] = migVer;
-updateRoot(updates).then(function() {
-if (inlineImage) { delete it.image; it.hasImage = true; }
-if (inlineModal) { delete it.modalImage; it.hasModalImage = true; }
-if (inlineImage || inlineModal) it.imgVer = migVer;
-if (inlineImage) imgIdbPut('thumbs', it.id, inlineImage, migVer);
-if (inlineModal) imgIdbPut('modals', it.id, inlineModal, migVer);
-doneCount += 1;
-idx += 1;
-step();
-}, function(err) {
-if (inlineImage) {
-if (prevImageCached) imageCache[it.id] = prevImageCache;
-else delete imageCache[it.id];
-}
-if (prevImageCached) { if (prevImageVer !== undefined) imageCacheVer[it.id] = prevImageVer; else delete imageCacheVer[it.id]; }
-if (inlineModal) {
-if (prevModalCached) modalImageCache[it.id] = prevModalCache;
-else delete modalImageCache[it.id];
-}
-if (prevModalCached) { if (prevModalVer !== undefined) modalImageCacheVer[it.id] = prevModalVer; else delete modalImageCacheVer[it.id]; }
-finish(doneCount, err);
-});
-return;
-}
-/* 주문: 인라인 사진 복사본 필드만 null로 지운다. 주문 본문·상태·금액·날짜는 그대로 둔다. */
-var ord = orderTargets[idx - targets.length];
-var ordKeys = getOrderInlineImageKeys(ord);
-var ordUpdates = {};
-for (var k = 0; k < ordKeys.length; k++) {
-ordUpdates['orders/' + ord.id + '/' + ordKeys[k]] = null;
-}
-updateRoot(ordUpdates).then(function() {
-removeOrderInlineImagesLocal(ord);
-doneCount += 1;
-idx += 1;
-step();
-}, function(err) {
-finish(doneCount, err);
-});
-};
-step();
-}
-
-var migrateImagesBtnEl = document.getElementById('migrateImagesBtn');
-if (migrateImagesBtnEl) migrateImagesBtnEl.onclick = migrateInlineImages;
 
 document.getElementById('closeModalBtn').onclick = closeOrderModal;
 document.getElementById('orderModal').onclick = function(e) {
@@ -6715,7 +6541,8 @@ if (typeof renderVisitors === 'function') renderVisitors();
 
 /*
  * v2: 노드별 분리 구독.
- * - 가벼운 노드(notice, header, diamond, webhookUrl, orders, salesLog)는 도착하는 대로 즉시 각자 렌더한다.
+ * - 가벼운 노드(notice, header, diamond, orders, salesLog)는 도착하는 대로 즉시 각자 렌더한다.
+ * - webhookUrl 은 v23부터 규칙상 관리자만 읽을 수 있어 아예 구독하지 않는다(브라우저에 웹훅 주소 미노출).
  * - 무거운 items 노드는 도착 전까지 itemsLoaded=false 로 "상품 불러오는 중…"을 보여주고,
  *   도착하면 itemsLoaded=true 로 전환해 renderShop()(관리자 모드면 renderAdmin())을 실행한다.
  * - 예전처럼 루트 전체를 한 번에 구독하지 않으며, 빈 DB로 오인한 자동 초기 저장도 제거했다.
@@ -6746,12 +6573,6 @@ subscribeNode('diamond', function(val) {
 data.diamond = normalizeDiamond(val);
 renderDiamond();
 if (logged) updateDiamondAdminInputs();
-});
-subscribeNode('webhookUrl', function(val) {
-data.webhookUrl = typeof val === 'string' && val
-? val
-: DEFAULT_DISCORD_WEBHOOK_URL;
-updateWebhookStatus();
 });
 subscribeNode('orders', function(val) {
 data.orders = toArray(val);
