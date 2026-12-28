@@ -2956,9 +2956,11 @@ if (getItemImgVer(item) > (Number(entry.v) || 0)) return null;
 return entry;
 }
 
-function r2UrlFromKey(path) {
+function r2UrlFromKey(path, ver) {
 if (!path) return '';
-return R2_PUBLIC_BASE + '/' + String(path).replace(/^\/+/, '');
+var url = R2_PUBLIC_BASE + '/' + String(path).replace(/^\/+/, '');
+var v = Number(ver) || 0;
+return v > 0 ? (url + '?v=' + v) : url;
 }
 
 /* R2 로 직접 보여 줄 썸네일·모달 URL (없으면 '' → 기존 Firebase 경로) */
@@ -2966,14 +2968,16 @@ function getR2ThumbUrl(item) {
 if (!item || !item.hasImage || item.image) return '';
 var entry = getR2ManifestEntry(item, 'thumb');
 if (!entry || !entry.t) return '';
-return r2UrlFromKey(entry.t);
+var v = Math.max(getItemImgVer(item), Number(entry.v) || 0);
+return r2UrlFromKey(entry.t, v);
 }
 
 function getR2ModalUrl(item) {
 if (!item || !item.hasModalImage || item.modalImage) return '';
 var entry = getR2ManifestEntry(item, 'modal');
 if (!entry || !entry.m) return '';
-return r2UrlFromKey(entry.m);
+var v = Math.max(getItemImgVer(item), Number(entry.v) || 0);
+return r2UrlFromKey(entry.m, v);
 }
 
 /* ===== Cloudflare R2 자동 업로드·삭제 Worker 연결 (v22) =====
