@@ -1612,6 +1612,10 @@ transition-duration:.01ms!important;
 <label class="muted order-field-label" for="pModalImage">구매 신청 모달 전용 사진 (선택)</label>
 <input id="pModalImage" type="file" accept="image/">
 </div>
+<div class="wide">
+<label class="muted order-field-label" for="pModalImage2">구매 신청 모달 전용 사진 2 (선택)</label>
+<input id="pModalImage2" type="file" accept="image/">
+</div>
 <button id="addItemBtn" type="button" class="primary wide">상품 등록</button>
 </div>
 </div>
@@ -1745,6 +1749,15 @@ transition-duration:.01ms!important;
 <input id="editModalImage" type="file" accept="image/">
 <label class="muted" style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:14px"><input id="editRemoveModalImage" type="checkbox"> 등록된 모달 전용 사진 삭제</label>
 </div>
+<div class="wide">
+<label class="muted" for="editModalImage2">구매 신청 모달 전용 사진 2 변경 (선택)</label>
+<div id="editModalImage2PreviewWrap" class="hidden" style="margin:6px 0">
+<img id="editModalImage2Preview" alt="상세 사진 2 미리보기" style="width:120px;height:120px;border-radius:10px;border:1.5px solid var(--line);object-fit:cover;background:#fff;display:block">
+<div id="editModalImage2PreviewNote" class="muted" style="font-size:12px;margin-top:3px"></div>
+</div>
+<input id="editModalImage2" type="file" accept="image/">
+<label class="muted" style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:14px"><input id="editRemoveModalImage2" type="checkbox"> 등록된 모달 전용 사진 2 삭제</label>
+</div>
 </div>
 <div class="flex" style="margin-top:14px">
 <button id="modalSaveItemBtn" type="button" class="primary">수정 저장</button>
@@ -1760,7 +1773,7 @@ transition-duration:.01ms!important;
 <h3>📦 상품 일괄 등록</h3>
 <button id="closeBulkRegisterModalBtn" type="button" class="modal-close">✕</button>
 </div>
-<div class="muted bulk-guide">JSON 목록의 <b>file</b> 이름과 선택한 이미지 파일 이름을 <b>정확히</b> 매칭해 상품을 1건씩 순서대로 등록해요. <b>name·category·grade</b>는 필수, 사진은 <b>file</b> 또는 <b>imageDataUrl</b> 중 하나만 지정해요(둘 다 넣으면 오류). <b>price</b>(기본 1)·<b>stock</b>(기본 1)·<b>desc</b>(기본 "")·<b>modalFile</b>·<b>modalImageDataUrl</b>은 선택이에요.<br><b>.json</b> 파일 1개만으로도 <b>imageDataUrl</b>(<code>data:image/webp;base64,...</code> — webp·jpeg·png·gif만)을 넣어 이미지 파일 첨부 없이 등록할 수 있어요. 목록이 커지니 <b>20~30건 단위</b>로 나눠 올리는 걸 권장해요.</div>
+<div class="muted bulk-guide">JSON 목록의 <b>file</b> 이름과 선택한 이미지 파일 이름을 <b>정확히</b> 매칭해 상품을 1건씩 순서대로 등록해요. <b>name·category·grade</b>는 필수, 사진은 <b>file</b> 또는 <b>imageDataUrl</b> 중 하나만 지정해요(둘 다 넣으면 오류). <b>price</b>(기본 1)·<b>stock</b>(기본 1)·<b>desc</b>(기본 "")·<b>modalFile</b>·<b>modalImageDataUrl</b>(상세 1)·<b>modalImage2DataUrl</b>(상세 2)은 선택이에요.<br><b>.json</b> 파일 1개만으로도 <b>imageDataUrl</b>(<code>data:image/webp;base64,...</code> — webp·jpeg·png·gif만)을 넣어 이미지 파일 첨부 없이 등록할 수 있어요. 목록이 커지니 <b>20~30건 단위</b>로 나눠 올리는 걸 권장해요.</div>
 <div class="formgrid">
 <div class="wide">
 <label class="muted order-field-label" for="bulkJsonFile">JSON 목록 파일 (.json · 선택)</label>
@@ -1796,7 +1809,7 @@ transition-duration:.01ms!important;
 <h3>🖼️ 기존 상품 사진 일괄 채우기</h3>
 <button id="closeBulkFillModalBtn" type="button" class="modal-close">✕</button>
 </div>
-<div class="muted bulk-guide">JSON 배열로 <b>이미 등록된 상품</b>을 찾아 <b>imageDataUrl</b>(카드 사진)·<b>modalImageDataUrl</b>(상세 사진)·<b>stock</b>(재고)만 1건씩 순서대로 채워요. 매칭은 <b>id</b>(최우선 정확 일치) 또는 <b>name + category + grade</b>(정확 일치, 사진 없는 상품 <b>hasImage !== true</b> 우선)로 해요. 변경 필드는 최소 1개 이상 필요하고, 사진은 <code>data:image/webp;base64,...</code>(webp·jpeg·png·gif만)만 허용해요. <b>name·price·cat·grade·sale·created·desc는 바꾸지 않아요.</b> 목록이 커지니 <b>20~30건 단위</b>로 나눠 적용하는 걸 권장해요.</div>
+<div class="muted bulk-guide">JSON 배열로 <b>이미 등록된 상품</b>을 찾아 <b>imageDataUrl</b>(카드 사진)·<b>modalImageDataUrl</b>(상세 사진 1)·<b>modalImage2DataUrl</b>(상세 사진 2)·<b>stock</b>(재고)만 1건씩 순서대로 채워요. 매칭은 <b>id</b>(최우선 정확 일치) 또는 <b>name + category + grade</b>(정확 일치, 사진 없는 상품 <b>hasImage !== true</b> 우선)로 해요. 변경 필드는 최소 1개 이상 필요하고, 사진은 <code>data:image/webp;base64,...</code>(webp·jpeg·png·gif만)만 허용해요. <b>name·price·cat·grade·sale·created·desc는 바꾸지 않아요.</b> 목록이 커지니 <b>20~30건 단위</b>로 나눠 적용하는 걸 권장해요.</div>
 <div class="formgrid">
 <div class="wide">
 <label class="muted order-field-label" for="bulkFillJsonFile">JSON 목록 파일 (.json · 선택)</label>
@@ -1911,6 +1924,10 @@ var imageCacheVer = {};
 var modalImageCache = {};
 var modalImageLoading = {};
 var modalImageCacheVer = {};
+/* v27: 상세 사진 2 캐시·버전(IndexedDB modals 스토어에 key "{id}_2" 로 저장) */
+var modalImage2Cache = {};
+var modalImage2Loading = {};
+var modalImage2CacheVer = {};
 
 /* ===== 상품 사진 IndexedDB 영구 캐시 =====
  * DB sgshop_img_cache_v1 · store thumbs(상품 카드) / modals(상세 모달), keyPath id
@@ -2019,6 +2036,13 @@ var n = item ? Number(item.imgVer) : 0;
 return (isFinite(n) && n > 0) ? n : 0;
 }
 
+/* v27: 상세 사진 2 전용 버전(items/{id}/imgVer2). 썸네일·상세1 의 imgVer 와 분리해,
+   상세 사진 2 만 바꿀 때 기존 R2 manifest(items/{id}.v)의 썸네일·상세1 이 캐시 무효로 폴백되지 않게 한다. */
+function getItemModal2ImgVer(item) {
+var n = item ? Number(item.imgVer2) : 0;
+return (isFinite(n) && n > 0) ? n : 0;
+}
+
 function isImgIdbRecordUsable(rec, wantVer) {
 if (!rec || typeof rec.dataUrl !== 'string' || !rec.dataUrl) return false;
 var updatedAt = Number(rec.updatedAt) || 0;
@@ -2042,6 +2066,10 @@ delete imageCacheVer[id];
 if (Object.prototype.hasOwnProperty.call(modalImageCache, id) && (Number(modalImageCacheVer[id]) || 0) !== ver) {
 delete modalImageCache[id];
 delete modalImageCacheVer[id];
+}
+if (Object.prototype.hasOwnProperty.call(modalImage2Cache, id) && (Number(modalImage2CacheVer[id]) || 0) !== getItemModal2ImgVer(it)) {
+delete modalImage2Cache[id];
+delete modalImage2CacheVer[id];
 }
 }
 }
@@ -2667,34 +2695,48 @@ return Promise.reject(e);
 }
 
 /* 경로별 부분 저장: 기존의 전체 덮어쓰기 방식을 대체한다. 데이터 스키마는 기존과 동일. */
-/* 상품 저장: 사진(Data URL)은 itemImages/{id}·itemModalImages/{id} 로 분리하고 items/{id} 에는 hasImage·hasModalImage 만 남긴다.
+/* 상품 저장: 사진(Data URL)은 itemImages/{id}·itemModalImages/{id}·itemModalImages/{id}_2 로 분리하고 items/{id} 에는 hasImage·hasModalImage·hasModalImage2 만 남긴다.
    - 새 사진이 있으면 새 사진, 없으면 removeImage ? '' : 기존 사진(미분리 인라인 사진 포함)을 itemImages 로 옮긴다.
    - 상세 모달 사진도 같은 방식으로 itemModalImages 로 옮긴다(removeModalImage 지원).
-   - 무거운 Data URL 을 items/{id}/image·items/{id}/modalImage 에 중복 저장하지 않는다. */
-function saveItemRecord(item, newImageDataUrl, removeImage, newModalImageDataUrl, removeModalImage, r2PreResult) {
+   - v27: 상세 사진 2(모달 2번째 칸)도 같은 방식. R2 는 kind:'modal' + id "{id}_2" 로 기존 Worker 경로 그대로 업로드/삭제한다.
+   - 무거운 Data URL 을 items/{id}/image·items/{id}/modalImage·items/{id}/modalImage2 에 중복 저장하지 않는다. */
+function saveItemRecord(item, newImageDataUrl, removeImage, newModalImageDataUrl, removeModalImage, r2PreResult, newModal2ImageDataUrl, removeModalImage2) {
 if (!item || !item.id) return Promise.reject(new Error('상품 정보를 찾을 수 없어요.'));
 var id = item.id;
+var m2Id = String(id) + '_2';
 var hasCached = Object.prototype.hasOwnProperty.call(imageCache, id);
 var prevImg = (typeof item.image === 'string' && item.image) ? item.image : (imageCache[id] || '');
 var img = newImageDataUrl ? newImageDataUrl : (removeImage ? '' : prevImg);
 var hasModalCached = Object.prototype.hasOwnProperty.call(modalImageCache, id);
 var prevModalImg = (typeof item.modalImage === 'string' && item.modalImage) ? item.modalImage : (modalImageCache[id] || '');
 var modalImg = newModalImageDataUrl ? newModalImageDataUrl : (removeModalImage ? '' : prevModalImg);
+var hasModal2Cached = Object.prototype.hasOwnProperty.call(modalImage2Cache, id);
+var prevModal2Img = (typeof item.modalImage2 === 'string' && item.modalImage2) ? item.modalImage2 : (modalImage2Cache[id] || '');
+var modal2Img = newModal2ImageDataUrl ? newModal2ImageDataUrl : (removeModalImage2 ? '' : prevModal2Img);
 var payload = Object.assign({}, item);
 delete payload.image;
 delete payload.modalImage;
+delete payload.modalImage2;
 /* 사진이 분리돼 있는데 아직 화면에 안 불러와진 상태(imageCache·modalImageCache 없음)에서 사진을 건드리지 않으면
    기존 itemImages·itemModalImages 를 지우지 않고 그대로 둔다. */
 var keepUnloaded = !newImageDataUrl && !removeImage && !prevImg && !hasCached && !!item.hasImage;
 var keepUnloadedModal = !newModalImageDataUrl && !removeModalImage && !prevModalImg && !hasModalCached && !!item.hasModalImage;
+var keepUnloadedModal2 = !newModal2ImageDataUrl && !removeModalImage2 && !prevModal2Img && !hasModal2Cached && !!item.hasModalImage2;
 payload.hasImage = keepUnloaded ? true : !!img;
 payload.hasModalImage = keepUnloadedModal ? true : !!modalImg;
+if (newModal2ImageDataUrl || removeModalImage2 || item.hasModalImage2 !== undefined || item.modalImage2 !== undefined) {
+payload.hasModalImage2 = keepUnloadedModal2 ? true : !!modal2Img;
+}
 /* 사진이 실제로 바뀐 저장(교체·삭제)이면 imgVer 를 올려 다른 기기의 IndexedDB 캐시가 자동으로 새로 받게 한다. */
 var imgChanged = !!(newImageDataUrl || removeImage || newModalImageDataUrl || removeModalImage);
 var nextVer = imgChanged ? Date.now() : getItemImgVer(item);
 if (imgChanged) payload.imgVer = nextVer;
+/* v27: 상세 사진 2 는 자체 버전(imgVer2)만 올린다 — 썸네일·상세1 의 R2 manifest v 와 충돌하지 않게. */
+var img2Changed = !!(newModal2ImageDataUrl || removeModalImage2);
+var nextVer2 = img2Changed ? Date.now() : getItemModal2ImgVer(item);
+if (img2Changed) payload.imgVer2 = nextVer2;
 /* v22: 새 사진은 Cloudflare R2 Worker 로 먼저 업로드 시도(관리자만). 실패하면 아래에서 기존 Firebase 저장으로 폴백. */
-var needUpload = !!(newImageDataUrl || newModalImageDataUrl);
+var needUpload = !!(newImageDataUrl || newModalImageDataUrl || newModal2ImageDataUrl);
 var uploadPromise;
 if (needUpload && r2PreResult && typeof r2PreResult === 'object' && r2PreResult.uploaded) {
 uploadPromise = Promise.resolve(r2PreResult); /* 일괄 등록 등에서 미리 배치 업로드한 결과 재사용 */
@@ -2702,6 +2744,7 @@ uploadPromise = Promise.resolve(r2PreResult); /* 일괄 등록 등에서 미리 
 var upEntries = [];
 if (newImageDataUrl) upEntries.push({ id: id, kind: 'thumb', dataUrl: newImageDataUrl, imgVer: nextVer });
 if (newModalImageDataUrl) upEntries.push({ id: id, kind: 'modal', dataUrl: newModalImageDataUrl, imgVer: nextVer });
+if (newModal2ImageDataUrl) upEntries.push({ id: id, kind: 'modal2', dataUrl: newModal2ImageDataUrl, imgVer: nextVer2 });
 uploadPromise = r2UploadImages(upEntries);
 } else {
 uploadPromise = Promise.resolve(null);
@@ -2709,19 +2752,28 @@ uploadPromise = Promise.resolve(null);
 return uploadPromise.then(function(r2res) {
 var thumbUp = (r2res && r2res.uploaded) ? r2res.uploaded[r2UploadEntryKey(id, 'thumb')] : null;
 var modalUp = (r2res && r2res.uploaded) ? r2res.uploaded[r2UploadEntryKey(id, 'modal')] : null;
-/* 3) 사진 변경 없음 + 기존 R2 직행 상품(r2t·r2m)이면 itemImages·itemModalImages 를 건드리지 않는다 */
+var modal2Up = (r2res && r2res.uploaded) ? r2res.uploaded[r2UploadEntryKey(id, 'modal2')] : null;
+/* 3) 사진 변경 없음 + 기존 R2 직행 상품(r2t·r2m·r2m2)이면 itemImages·itemModalImages 를 건드리지 않는다 */
 var keepThumbNode = keepUnloaded || (!!item.r2t && !newImageDataUrl && !removeImage);
 var keepModalNode = keepUnloadedModal || (!!item.r2m && !newModalImageDataUrl && !removeModalImage);
+var keepModal2Node = keepUnloadedModal2 || (!!item.r2m2 && !newModal2ImageDataUrl && !removeModalImage2);
 var uploadVer = (thumbUp && thumbUp.imgVer) || (modalUp && modalUp.imgVer) || 0;
 if (uploadVer && imgChanged) {
 nextVer = uploadVer;
 payload.imgVer = nextVer;
 }
+var uploadVer2 = (modal2Up && modal2Up.imgVer) || 0;
+if (uploadVer2 && img2Changed) {
+nextVer2 = uploadVer2;
+payload.imgVer2 = nextVer2;
+}
 var updates = {};
 var clearThumbCache = false;
 var clearModalCache = false;
+var clearModal2Cache = false;
 var deleteThumbR2 = false;
 var deleteModalR2 = false;
+var deleteModal2R2 = false;
 if (newImageDataUrl) {
 payload.hasImage = true;
 if (thumbUp) {
@@ -2763,6 +2815,29 @@ deleteModalR2 = true;
 if (modalImg) updates['itemModalImages/' + id] = modalImg;
 else if (item.hasModalImage || item.modalImage) updates['itemModalImages/' + id] = null;
 }
+/* v27: 상세 사진 2 — R2 성공 시 items/{id}/r2m2, 실패 시 itemModalImages/{id}_2 로 폴백(기존 규칙·Worker 변경 0). */
+if (newModal2ImageDataUrl) {
+payload.hasModalImage2 = true;
+if (modal2Up) {
+payload.r2m2 = modal2Up.key;
+clearModal2Cache = true;
+/* 예전에 Firebase(itemModalImages/{id}_2)에 저장된 사진이 있으면 R2 성공 시 치워 둔다(나중 R2 실패 폴백에 옛 사진이 보이지 않게). */
+if (item.hasModalImage2 || item.modalImage2) updates['itemModalImages/' + m2Id] = null;
+} else {
+updates['itemModalImages/' + m2Id] = modal2Img;
+delete payload.r2m2;
+}
+} else if (removeModalImage2) {
+payload.hasModalImage2 = false;
+delete payload.r2m2;
+updates['itemModalImages/' + m2Id] = null;
+clearModal2Cache = true;
+deleteModal2R2 = true;
+delete r2FailedModal2Ids[id];
+} else if (!keepModal2Node) {
+if (modal2Img) updates['itemModalImages/' + m2Id] = modal2Img;
+else if (item.hasModalImage2 || item.modalImage2) updates['itemModalImages/' + m2Id] = null;
+}
 updates['items/' + id] = stripUndefined(payload);
 /* 저장 직후 items 구독이 로컬 반영으로 다시 그릴 때 itemImages·itemModalImages를 불필요하게 읽지 않도록 먼저 캐시를 맞춰 둔다. */
 var prevCache = imageCache[id];
@@ -2793,9 +2868,24 @@ delete modalImageCache[id];
 delete modalImageCacheVer[id];
 }
 }
+var prevModal2Cache = modalImage2Cache[id];
+var prevModal2CacheVer = modalImage2CacheVer[id];
+if (clearModal2Cache) {
+delete modalImage2Cache[id];
+delete modalImage2CacheVer[id];
+} else if (!keepUnloadedModal2) {
+if (modal2Img) {
+modalImage2Cache[id] = modal2Img;
+modalImage2CacheVer[id] = nextVer2;
+} else {
+delete modalImage2Cache[id];
+delete modalImage2CacheVer[id];
+}
+}
 return updateRoot(updates).then(function() {
 delete imageLoading[id];
 delete modalImageLoading[id];
+delete modalImage2Loading[id];
 /* 로컬 IndexedDB 캐시도 같은 값으로 갱신·삭제한다(옛 사진이 남지 않게). */
 if (clearThumbCache) {
 imgIdbDelete('thumbs', id);
@@ -2809,12 +2899,19 @@ imgIdbDelete('modals', id);
 if (modalImg) imgIdbPut('modals', id, modalImg, nextVer);
 else imgIdbDelete('modals', id);
 }
+if (clearModal2Cache) {
+imgIdbDelete('modals', m2Id);
+} else if (!keepUnloadedModal2) {
+if (modal2Img) imgIdbPut('modals', m2Id, modal2Img, nextVer2);
+else imgIdbDelete('modals', m2Id);
+}
 /* R2 사진 제거 저장이면 Worker /delete 호출(실패해도 Firebase 저장은 이미 완료 — 기다리지 않는다) */
 if (deleteThumbR2 || deleteModalR2) {
 if (deleteThumbR2 && deleteModalR2) r2DeleteImages(id, 'all');
 else if (deleteThumbR2) r2DeleteImages(id, 'thumb');
 else r2DeleteImages(id, 'modal');
 }
+if (deleteModal2R2) r2DeleteImages(m2Id, 'modal');
 /* 지금 열려 있는 구매 모달이 이 상품이면 요약(사진 포함)을 즉시 다시 그린다. */
 try { refreshOpenOrderModalSummary(id); } catch (e) {}
 return payload;
@@ -2833,6 +2930,13 @@ if (prevModalCacheVer !== undefined) modalImageCacheVer[id] = prevModalCacheVer;
 delete modalImageCache[id];
 delete modalImageCacheVer[id];
 }
+if (hasModal2Cached) {
+modalImage2Cache[id] = prevModal2Cache;
+if (prevModal2CacheVer !== undefined) modalImage2CacheVer[id] = prevModal2CacheVer; else delete modalImage2CacheVer[id];
+} else {
+delete modalImage2Cache[id];
+delete modalImage2CacheVer[id];
+}
 throw err;
 });
 });
@@ -2840,15 +2944,21 @@ throw err;
 
 function deleteItemById(id) {
 if (!id) return Promise.reject(new Error('삭제할 상품을 찾을 수 없어요.'));
+var m2Id = String(id) + '_2';
 var updates = {};
 updates['items/' + id] = null;
 updates['itemImages/' + id] = null;
 updates['itemModalImages/' + id] = null;
+updates['itemModalImages/' + m2Id] = null;
 return updateRoot(updates).then(function() {
 imgIdbDelete('thumbs', id);
 imgIdbDelete('modals', id);
+imgIdbDelete('modals', m2Id);
+delete r2FailedModal2Ids[id];
 /* v22: Worker /delete 로 R2 사진도 정리(실패해도 Firebase 삭제는 이미 완료, 메모리 r2Manifest 는 즉시 정리) */
 r2DeleteImages(id, 'all');
+/* v27: 상세 사진 2 는 R2 manifest "{id}_2" 에 있으므로 kind:'modal' 로 따로 삭제한다. */
+r2DeleteImages(m2Id, 'modal');
 }, function(err) {
 throw err;
 });
@@ -2878,6 +2988,7 @@ var r2ManifestPromise = null;
 var r2ManifestSettled = false;
 var r2FailedIds = {};
 var r2FailedModalIds = {};
+var r2FailedModal2Ids = {};
 
 function loadR2Manifest() {
 if (r2ManifestPromise) return r2ManifestPromise;
@@ -2934,11 +3045,17 @@ return r2ManifestPromise;
 
 function getR2ManifestEntry(item, kind) {
 if (!item || !item.id) return null;
-var failedMap = (kind === 'modal') ? r2FailedModalIds : r2FailedIds;
+var isModal2 = (kind === 'modal2');
+var failedMap = isModal2 ? r2FailedModal2Ids : ((kind === 'modal') ? r2FailedModalIds : r2FailedIds);
 if (Object.prototype.hasOwnProperty.call(failedMap, item.id)) return null;
-/* v22: items/{id} 에 직접 기록된 R2 경로(r2t·r2m)는 manifest.js 60초 캐시와 무관하게 즉시 사용(업로드 직후 0초 반영) */
-var directKey = (kind === 'modal') ? item.r2m : item.r2t;
+/* v22: items/{id} 에 직접 기록된 R2 경로(r2t·r2m, v27 r2m2)는 manifest.js 60초 캐시와 무관하게 즉시 사용(업로드 직후 0초 반영)
+   v27: 상세 사진 2 는 manifest 의 별도 키 "{id}_2" 에 저장된다(Worker 변경 없이 기존 /upload·/delete 그대로 사용). */
+var directKey = isModal2 ? item.r2m2 : ((kind === 'modal') ? item.r2m : item.r2t);
 if (typeof directKey === 'string' && directKey) {
+if (isModal2) {
+if (!item.hasModalImage2) return null;
+return { m: directKey, v: getItemModal2ImgVer(item) };
+}
 if (kind === 'modal') {
 if (!item.hasModalImage) return null;
 return { t: (typeof item.r2t === 'string' && item.r2t) ? item.r2t : '', m: directKey, v: getItemImgVer(item) };
@@ -2947,12 +3064,14 @@ if (!item.hasImage) return null;
 return { t: directKey, m: (typeof item.r2m === 'string' && item.r2m) ? item.r2m : '', v: getItemImgVer(item) };
 }
 if (!r2Manifest || !r2Manifest.items) return null;
-var entry = r2Manifest.items[item.id];
+var entryKey = isModal2 ? (String(item.id) + '_2') : String(item.id);
+var entry = r2Manifest.items[entryKey];
 if (!entry || typeof entry !== 'object') return null;
-var entryKey = (kind === 'modal') ? entry.m : entry.t;
-if (!entryKey) return null;
-/* 이관 이후 관리자 화면에서 사진이 새로 교체됐으면(Firebase imgVer 가 더 큼) 기존 Firebase 경로 */
-if (getItemImgVer(item) > (Number(entry.v) || 0)) return null;
+var pathKey = (kind === 'thumb') ? entry.t : entry.m;
+if (!pathKey) return null;
+/* 이관 이후 관리자 화면에서 사진이 새로 교체됐으면(항목의 버전이 더 큼) 기존 Firebase 경로 */
+var itemVer = isModal2 ? getItemModal2ImgVer(item) : getItemImgVer(item);
+if (itemVer > (Number(entry.v) || 0)) return null;
 return entry;
 }
 
@@ -2980,6 +3099,15 @@ var v = Math.max(getItemImgVer(item), Number(entry.v) || 0);
 return r2UrlFromKey(entry.m, v);
 }
 
+/* v27: R2 로 직접 보여 줄 상세 사진 2 URL (없으면 '' → 기존 Firebase 경로). ?v=<imgVer2> 로 캐시 무효화. */
+function getR2Modal2Url(item) {
+if (!item || !item.hasModalImage2 || item.modalImage2) return '';
+var entry = getR2ManifestEntry(item, 'modal2');
+if (!entry || !entry.m) return '';
+var v = Math.max(getItemModal2ImgVer(item), Number(entry.v) || 0);
+return r2UrlFromKey(entry.m, v);
+}
+
 /* ===== Cloudflare R2 자동 업로드·삭제 Worker 연결 (v22) =====
  * - 관리자 로그인(Firebase Auth currentUser.uid === ADMIN_UID)일 때만 ID 토큰을 받아
  *   Worker(https://sgshop-r2-upload.zzo180705.workers.dev)의 /upload · /delete 를 호출한다.
@@ -2994,7 +3122,16 @@ var R2_NOTIFY_TIMEOUT_MS = 10000;
 var R2_UPLOAD_CHUNK_SIZE = 20;
 
 function r2UploadEntryKey(id, kind) {
-return (kind === 'modal' ? 'modal' : 'thumb') + ':' + String(id);
+return ((kind === 'modal' || kind === 'modal2') ? kind : 'thumb') + ':' + String(id);
+}
+
+/* v27: Worker 는 kind 를 'thumb'·'modal' 둘만 받는다(변경 없이 그대로 사용).
+   상세 사진 2 는 kind:'modal' + id "{id}_2" 로 보내면 Worker 가 modals/{id}_2.{ext} 와 manifest.items["{id}_2"] 를 그대로 만든다. */
+function r2WorkerUploadItem(e, imgVer) {
+var kind = (e.kind === 'modal' || e.kind === 'modal2') ? e.kind : 'thumb';
+var wId = (kind === 'modal2') ? (String(e.id) + '_2') : String(e.id);
+var wKind = (kind === 'thumb') ? 'thumb' : 'modal';
+return { id: wId, kind: wKind, dataUrl: e.dataUrl, imgVer: Number(imgVer) || Date.now() };
 }
 
 function ensureR2ManifestObject() {
@@ -3061,16 +3198,18 @@ finish({ ok: false, error: (e && e.message) ? e.message : 'request error' });
 });
 }
 
-/* entries: [{ id, kind:'thumb'|'modal', dataUrl, imgVer }]
+/* entries: [{ id, kind:'thumb'|'modal'|'modal2', dataUrl, imgVer }]
  * → Promise<{ ok, reason?, uploaded: { 'kind:id': {id,kind,key,url,imgVer} }, failed: { 'kind:id': error }, manifestVersion }>
  * - 절대 reject 하지 않는다. 실패 항목은 failed 에만 표시되고 호출부가 Firebase 저장으로 폴백한다.
  * - 50건 초과 배치는 20건씩 chunk 로 나눠 순차 업로드한다(Worker 최대 50건/요청).
- * - 성공 시 메모리 r2Manifest.items[id] 도 즉시 갱신({ t/m, v: imgVer })한다. */
+ * - 성공 시 메모리 r2Manifest.items[id] 도 즉시 갱신({ t/m, v: imgVer })한다.
+ * - v27: kind:'modal2' 는 Worker 에 kind:'modal' + id "{id}_2" 로 전달하고, 응답은 다시 'modal2:{id}' 로 맞춰 돌려준다. */
 function r2UploadImages(entries) {
 var list = [];
 (entries || []).forEach(function(e) {
 if (!e || !e.id || !e.dataUrl) return;
-list.push({ id: String(e.id), kind: e.kind === 'modal' ? 'modal' : 'thumb', dataUrl: e.dataUrl, imgVer: Number(e.imgVer) || Date.now() });
+var kind = (e.kind === 'modal' || e.kind === 'modal2') ? e.kind : 'thumb';
+list.push({ id: String(e.id), kind: kind, dataUrl: e.dataUrl, imgVer: Number(e.imgVer) || Date.now() });
 });
 var result = { ok: false, uploaded: {}, failed: {}, manifestVersion: 0 };
 if (!list.length) { result.ok = true; return Promise.resolve(result); }
@@ -3089,7 +3228,10 @@ chunks.push(list);
 var chain = Promise.resolve();
 chunks.forEach(function(chunk) {
 chain = chain.then(function() {
-return r2WorkerPost('/upload', { items: chunk }, token).then(function(res) {
+var workerItems = chunk.map(function(e) { return r2WorkerUploadItem(e); });
+var workerKeyToEntry = {};
+workerItems.forEach(function(w, idx) { workerKeyToEntry[w.kind + ':' + w.id] = chunk[idx]; });
+return r2WorkerPost('/upload', { items: workerItems }, token).then(function(res) {
 if (!res.ok || !res.data) {
 console.warn('R2 업로드 실패 → Firebase 폴백:', res.error || res.status || 'unknown');
 chunk.forEach(function(e) { result.failed[r2UploadEntryKey(e.id, e.kind)] = res.error || 'upload_failed'; });
@@ -3101,18 +3243,21 @@ var errorList = Array.isArray(data.errors) ? data.errors : [];
 var seen = {};
 uploadedList.forEach(function(u) {
 if (!u || !u.id || !u.key) return;
-var kind = u.kind === 'modal' ? 'modal' : 'thumb';
-var id = String(u.id);
-var key = r2UploadEntryKey(id, kind);
+var wKind = u.kind === 'modal' ? 'modal' : 'thumb';
+var wId = String(u.id);
+var e = workerKeyToEntry[wKind + ':' + wId];
+if (!e) return;
+var key = r2UploadEntryKey(e.id, e.kind);
 seen[key] = true;
 var imgVer = Number(u.imgVer) || 0;
-result.uploaded[key] = { id: id, kind: kind, key: String(u.key), url: String(u.url || r2UrlFromKey(u.key)), imgVer: imgVer };
+result.uploaded[key] = { id: String(e.id), kind: e.kind, key: String(u.key), url: String(u.url || r2UrlFromKey(u.key)), imgVer: imgVer };
 });
 errorList.forEach(function(er) {
-var id = String((er && er.id) || '');
-if (!id) return;
+var wId = String((er && er.id) || '');
+if (!wId) return;
 chunk.forEach(function(e) {
-if (e.id !== id) return;
+var w = r2WorkerUploadItem(e);
+if (w.id !== wId) return;
 var key = r2UploadEntryKey(e.id, e.kind);
 if (!result.uploaded[key]) result.failed[key] = (er && er.error) || 'upload_error';
 });
@@ -3124,13 +3269,17 @@ if (!seen[key] && !result.failed[key]) result.failed[key] = 'no_response';
 var mf = ensureR2ManifestObject();
 uploadedList.forEach(function(u) {
 if (!u || !u.id || !u.key) return;
-var kind = u.kind === 'modal' ? 'modal' : 'thumb';
-var id = String(u.id);
-var cur = (mf.items[id] && typeof mf.items[id] === 'object') ? mf.items[id] : {};
-if (kind === 'modal') cur.m = String(u.key); else cur.t = String(u.key);
+var wKind = u.kind === 'modal' ? 'modal' : 'thumb';
+var wId = String(u.id);
+var e = workerKeyToEntry[wKind + ':' + wId];
+if (!e) return;
+var cur = (mf.items[wId] && typeof mf.items[wId] === 'object') ? mf.items[wId] : {};
+if (wKind === 'modal') cur.m = String(u.key); else cur.t = String(u.key);
 cur.v = Math.max(Number(cur.v) || 0, Number(u.imgVer) || 0);
-mf.items[id] = cur;
-if (kind === 'modal') { delete r2FailedModalIds[id]; } else { delete r2FailedIds[id]; }
+mf.items[wId] = cur;
+if (e.kind === 'modal2') { delete r2FailedModal2Ids[e.id]; }
+else if (e.kind === 'modal') { delete r2FailedModalIds[e.id]; }
+else { delete r2FailedIds[e.id]; }
 });
 if (data.manifestVersion) {
 mf.version = Math.max(Number(mf.version) || 0, Number(data.manifestVersion) || 0);
@@ -3186,6 +3335,18 @@ try {
 imgEl.removeAttribute('data-r2-id');
 imgEl.removeAttribute('data-r2-kind');
 } catch (e) {}
+if (kind === 'modal2') {
+/* v27: 상세 사진 2 R2 로드 실패 → Firebase(itemModalImages/{id}_2)·IndexedDB 경로로 폴백 */
+r2FailedModal2Ids[itemId] = true;
+delete modalImage2Cache[itemId];
+delete modalImage2CacheVer[itemId];
+var modal2Item = findItem(itemId);
+if (!modal2Item || !modal2Item.hasModalImage2) return;
+loadItemModalImage2(itemId).then(function(dataUrl) {
+if (dataUrl) refreshOpenOrderModalSummary(itemId);
+});
+return;
+}
 if (kind === 'modal') {
 r2FailedModalIds[itemId] = true;
 delete modalImageCache[itemId];
@@ -3237,6 +3398,18 @@ if (item.hasModalImage) {
 var r2ModalUrl = getR2ModalUrl(item);
 if (r2ModalUrl) return r2ModalUrl;
 if (modalImageCache[item.id]) return modalImageCache[item.id];
+}
+return '';
+}
+
+/* v27: 상세 사진 2 동기 조회 — 인라인 modalImage2(옛 호환) → R2(r2m2/manifest "{id}_2") → 메모리 캐시 순. */
+function getItemModalImage2Sync(item) {
+if (!item) return '';
+if (item.modalImage2) return item.modalImage2;
+if (item.hasModalImage2) {
+var r2Modal2Url = getR2Modal2Url(item);
+if (r2Modal2Url) return r2Modal2Url;
+if (modalImage2Cache[item.id]) return modalImage2Cache[item.id];
 }
 return '';
 }
@@ -3377,6 +3550,62 @@ modalImageLoading[itemId] = p;
 return p;
 }
 
+/* v27: 상세 사진 2 로드 — loadItemModalImage 와 같은 흐름.
+   IndexedDB modals 스토어의 key "{id}_2" → Firebase itemModalImages/{id}_2 → 메모리 캐시. 버전은 items/{id}/imgVer2. */
+function loadItemModalImage2(itemId) {
+if (!itemId) return Promise.resolve('');
+if (Object.prototype.hasOwnProperty.call(modalImage2Cache, itemId)) return Promise.resolve(modalImage2Cache[itemId] || '');
+if (modalImage2Loading[itemId] && typeof modalImage2Loading[itemId].then === 'function') return modalImage2Loading[itemId];
+/* R2 manifest 확인 전에는 Firebase itemModalImages 를 읽지 않는다. */
+if (r2ManifestPromise && !r2ManifestSettled) {
+return r2ManifestPromise.then(function() {
+if (getR2Modal2Url(findItem(itemId))) return '';
+return loadItemModalImage2(itemId);
+});
+}
+var wantVer = getItemModal2ImgVer(findItem(itemId));
+var idbKey = String(itemId) + '_2';
+var p = imgIdbGet('modals', idbKey).then(function(rec) {
+if (Object.prototype.hasOwnProperty.call(modalImage2Cache, itemId)) return modalImage2Cache[itemId] || '';
+if (isImgIdbRecordUsable(rec, wantVer)) {
+modalImage2Cache[itemId] = rec.dataUrl;
+modalImage2CacheVer[itemId] = wantVer;
+refreshOpenOrderModalSummary(itemId);
+try { updateEditModalImage2Preview(); } catch (e) {}
+return rec.dataUrl;
+}
+if (!rootRef) return '';
+return new Promise(function(resolve, reject) {
+var fp;
+try {
+fp = rootRef.child('itemModalImages').child(idbKey).once('value');
+} catch (e) { reject(e); return; }
+if (!fp || typeof fp.then !== 'function') { reject(new Error('Firebase 응답을 받을 수 없어요.')); return; }
+fp.then(function(snap) {
+var val = snap && typeof snap.val === 'function' ? snap.val() : null;
+var dataUrl = typeof val === 'string' ? val : (val && typeof val.image === 'string' ? val.image : '');
+if (Object.prototype.hasOwnProperty.call(modalImage2Cache, itemId)) { resolve(modalImage2Cache[itemId] || ''); return; }
+modalImage2Cache[itemId] = dataUrl || '';
+modalImage2CacheVer[itemId] = wantVer;
+if (!dataUrl) { imgIdbDelete('modals', idbKey); resolve(''); return; }
+refreshOpenOrderModalSummary(itemId);
+try { updateEditModalImage2Preview(); } catch (e) {}
+imgIdbPut('modals', idbKey, dataUrl, wantVer);
+resolve(dataUrl);
+}, reject);
+});
+}).then(function(dataUrl) {
+if (modalImage2Loading[itemId] === p) delete modalImage2Loading[itemId];
+return dataUrl || '';
+}, function(err) {
+if (modalImage2Loading[itemId] === p) delete modalImage2Loading[itemId];
+console.error('상품 상세 사진 2 불러오기 실패(' + itemId + '):', err);
+return '';
+});
+modalImage2Loading[itemId] = p;
+return p;
+}
+
 /* 상세 모달이 현재 이 상품으로 열려 있으면 모달 요약(사진 영역 포함)을 다시 그린다. */
 function refreshOpenOrderModalSummary(itemId) {
 if (!activeOrderItemId || activeOrderItemId !== itemId) return;
@@ -3457,24 +3686,50 @@ function buildOrderModalImgsHtml(item) {
 var name = esc(item.name);
 var r2Thumb = getR2ThumbUrl(item);
 var r2Modal = getR2ModalUrl(item);
+var r2Modal2 = getR2Modal2Url(item);
 var thumb = r2Thumb || getItemImageSync(item);
 var modalSrc = r2Modal || getItemModalImageSync(item);
+var modal2Src = r2Modal2 || getItemModalImage2Sync(item);
 var thumbAttrs = r2Thumb ? ' data-r2-id="' + esc(item.id) + '" data-r2-kind="thumb"' : '';
 var modalAttrs = r2Modal ? ' data-r2-id="' + esc(item.id) + '" data-r2-kind="modal"' : '';
-if (thumb && modalSrc) {
+var modal2Attrs = r2Modal2 ? ' data-r2-id="' + esc(item.id) + '" data-r2-kind="modal2"' : '';
+/* v27: 정식 데이터 기반 표시 규칙(v26 의 w/h >= 1.5 onload 숨김 꼼수 제거)
+ * - 상세 사진 1·2 둘 다 있으면 → 상세 1 + 상세 2 만 2칸(썸네일 숨김)
+ * - 상세 사진 1장이면 → 썸네일 있으면 [썸네일 + 상세] 2칸, 없으면 그 상세 1장만(single)
+ * - 상세 사진이 없으면 → 썸네일 1장(single) / 없으면 지연 로드·🎁 플레이스홀더 */
+var detailSrc = [], detailIsR2 = [], detailAttrs = [], detailAlt = [];
+if (modalSrc) {
+detailSrc.push(modalSrc); detailIsR2.push(!!r2Modal); detailAttrs.push(modalAttrs); detailAlt.push(name + ' 모달 사진');
+}
+if (modal2Src) {
+detailSrc.push(modal2Src); detailIsR2.push(!!r2Modal2); detailAttrs.push(modal2Attrs); detailAlt.push(name + ' 모달 사진 2');
+}
+if (detailSrc.length >= 2) {
+return '<div class="modal-imgs-row">' +
+'<img class="modal-summary-img" src="' + (detailIsR2[0] ? esc(detailSrc[0]) : detailSrc[0]) + '"' + detailAttrs[0] + ' alt="' + detailAlt[0] + '">' +
+'<img class="modal-summary-img" src="' + (detailIsR2[1] ? esc(detailSrc[1]) : detailSrc[1]) + '"' + detailAttrs[1] + ' alt="' + detailAlt[1] + '">' +
+'</div>';
+}
+if (detailSrc.length === 1) {
+if (thumb) {
 return '<div class="modal-imgs-row">' +
 '<img class="modal-summary-img" src="' + (r2Thumb ? esc(thumb) : thumb) + '"' + thumbAttrs + ' alt="' + name + ' 썸네일">' +
-'<img class="modal-summary-img" src="' + (r2Modal ? esc(modalSrc) : modalSrc) + '"' + modalAttrs + ' alt="' + name + ' 모달 사진">' +
+'<img class="modal-summary-img" src="' + (detailIsR2[0] ? esc(detailSrc[0]) : detailSrc[0]) + '"' + detailAttrs[0] + ' alt="' + detailAlt[0] + '">' +
 '</div>';
 }
-if (thumb || modalSrc) {
-var singleSrc = thumb || modalSrc;
-var singleAttrs = thumb ? thumbAttrs : modalAttrs;
 return '<div class="modal-imgs-row single">' +
-'<img class="modal-summary-img" src="' + ((thumb && r2Thumb) || (!thumb && r2Modal) ? esc(singleSrc) : singleSrc) + '"' + singleAttrs + ' alt="' + name + '">' +
+'<img class="modal-summary-img" src="' + (detailIsR2[0] ? esc(detailSrc[0]) : detailSrc[0]) + '"' + detailAttrs[0] + ' alt="' + detailAlt[0] + '">' +
 '</div>';
 }
-if (item.hasImage) {
+if (thumb) {
+return '<div class="modal-imgs-row single">' +
+'<img class="modal-summary-img" src="' + (r2Thumb ? esc(thumb) : thumb) + '"' + thumbAttrs + ' alt="' + name + ' 썸네일">' +
+'</div>';
+}
+if (item.hasImage || item.hasModalImage || item.hasModalImage2) {
+/* 아직 하나도 안 불러와졌으면(지연 로드 중) 플레이스홀더 — 로드가 끝나면 refreshOpenOrderModalSummary 가 다시 그린다. */
+if (item.hasModalImage && !getItemModalImageSync(item)) { try { loadItemModalImage(item.id); } catch (e) {} }
+if (item.hasModalImage2 && !getItemModalImage2Sync(item)) { try { loadItemModalImage2(item.id); } catch (e) {} }
 var key = safeImgKey(item.id);
 return '<div class="modal-imgs-row single lazy-pending">' +
 '<img id="orderModalImgLazy" class="modal-summary-img hidden" data-img-id="' + key + '" data-ph-id="orderModalImgPh" alt="' + name + '">' +
@@ -4556,6 +4811,44 @@ closePickerModal();
 document.getElementById('registerModal').classList.add('hidden');
 }
 
+/* v27: 관리자 수정 모달의 상세 사진 2 미리보기 — 파일 선택(새 사진) / 삭제 체크 / 기존 사진(캐시·R2·인라인) 을 한 곳에서 보여 준다. */
+var editModalImage2PreviewDataUrl = '';
+function updateEditModalImage2Preview() {
+var wrap = document.getElementById('editModalImage2PreviewWrap');
+var img = document.getElementById('editModalImage2Preview');
+var note = document.getElementById('editModalImage2PreviewNote');
+if (!wrap || !img) return;
+if (!activeAdminItemId) { wrap.classList.add('hidden'); return; }
+var item = findItem(activeAdminItemId);
+var removeChk = document.getElementById('editRemoveModalImage2');
+var fileInput = document.getElementById('editModalImage2');
+var file = fileInput && fileInput.files && fileInput.files[0];
+var src = '', text = '';
+if (file) {
+src = editModalImage2PreviewDataUrl;
+text = '새 사진 2 — 저장하면 적용'; 
+} else if (removeChk && removeChk.checked) {
+src = '';
+text = '저장하면 상세 사진 2가 삭제돼요';
+} else if (item && getItemModalImage2Sync(item)) {
+src = getItemModalImage2Sync(item);
+text = '현재 등록된 상세 사진 2';
+} else if (item && (item.hasModalImage2 || item.modalImage2)) {
+src = '';
+text = '상세 사진 2 불러오는 중…';
+}
+if (!text && !src) { wrap.classList.add('hidden'); img.removeAttribute('src'); if (note) note.textContent = ''; return; }
+wrap.classList.remove('hidden');
+if (src) {
+if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+img.style.display = '';
+} else {
+img.removeAttribute('src');
+img.style.display = 'none';
+}
+if (note) note.textContent = text;
+}
+
 function openOrderModal(id) {
 closePickerModal();
 playWaterDrop();
@@ -4583,11 +4876,18 @@ document.getElementById('editPrice').value = item.price;
 document.getElementById('editStock').value = item.stock;
 document.getElementById('editImage').value = '';
 document.getElementById('editModalImage').value = '';
+var editModalImage2InputEl = document.getElementById('editModalImage2');
+if (editModalImage2InputEl) editModalImage2InputEl.value = '';
+editModalImage2PreviewDataUrl = '';
 var editRemoveImageEl = document.getElementById('editRemoveImage');
 if (editRemoveImageEl) editRemoveImageEl.checked = false;
 var editRemoveModalImageEl = document.getElementById('editRemoveModalImage');
 if (editRemoveModalImageEl) editRemoveModalImageEl.checked = false;
+var editRemoveModalImage2El = document.getElementById('editRemoveModalImage2');
+if (editRemoveModalImage2El) editRemoveModalImage2El.checked = false;
 document.getElementById('adminItemModal').classList.remove('hidden');
+try { updateEditModalImage2Preview(); } catch (e) {}
+if (item.hasModalImage2 && !getItemModalImage2Sync(item)) { try { loadItemModalImage2(item.id); } catch (e) {} }
 return;
 }
 var currentStock = Math.max(0, parseInt(item.stock, 10) || 0);
@@ -4602,6 +4902,7 @@ document.getElementById('orderTotalPrice').textContent = formatPrice(unitPrice);
 document.getElementById('orderModal').classList.remove('hidden');
 if (item.hasImage && !getItemImageSync(item)) loadItemImage(item.id);
 if (item.hasModalImage && !getItemModalImageSync(item)) loadItemModalImage(item.id);
+if (item.hasModalImage2 && !getItemModalImage2Sync(item)) loadItemModalImage2(item.id);
 }
 
 function closeOrderModal() {
@@ -4853,6 +5154,28 @@ syncSelectButton(editCat);
 document.getElementById('editCat').onchange = function() { syncSelectButton(this); };
 document.getElementById('editGrade').onchange = function() { syncSelectButton(this); };
 document.getElementById('editSale').onchange = function() { syncSelectButton(this); };
+/* v27: 관리자 상세 사진 2 — 파일을 고르면 바로 미리보기, 삭제 체크 시에도 미리보기 상태를 바꿔 보여 준다. */
+(function() {
+var m2Input = document.getElementById('editModalImage2');
+if (m2Input) {
+m2Input.onchange = function() {
+var f = this.files && this.files[0];
+editModalImage2PreviewDataUrl = '';
+if (!f) { updateEditModalImage2Preview(); return; }
+try {
+var reader = new FileReader();
+reader.onload = function() {
+editModalImage2PreviewDataUrl = String(reader.result || '');
+updateEditModalImage2Preview();
+};
+reader.onerror = function() { editModalImage2PreviewDataUrl = ''; updateEditModalImage2Preview(); };
+reader.readAsDataURL(f);
+} catch (e) { updateEditModalImage2Preview(); }
+};
+}
+var m2Remove = document.getElementById('editRemoveModalImage2');
+if (m2Remove) m2Remove.onchange = function() { updateEditModalImage2Preview(); };
+})();
 
 document.getElementById('modalSaveItemBtn').onclick = function() {
 if (!logged || !activeAdminItemId) return;
@@ -4867,10 +5190,14 @@ var fileInput = document.getElementById('editImage');
 var file = fileInput.files && fileInput.files[0];
 var modalFileInput = document.getElementById('editModalImage');
 var modalFile = modalFileInput.files && modalFileInput.files[0];
+var modal2FileInput = document.getElementById('editModalImage2');
+var modal2File = modal2FileInput && modal2FileInput.files && modal2FileInput.files[0];
 var removeImageCheckbox = document.getElementById('editRemoveImage');
 var removeImage = !!(removeImageCheckbox && removeImageCheckbox.checked);
 var removeModalImageCheckbox = document.getElementById('editRemoveModalImage');
 var removeModalImage = !!(removeModalImageCheckbox && removeModalImageCheckbox.checked);
+var removeModalImage2Checkbox = document.getElementById('editRemoveModalImage2');
+var removeModalImage2 = !!(removeModalImage2Checkbox && removeModalImage2Checkbox.checked);
 
 if (!name || rawPrice === '' || rawStock === '' || isNaN(price) || price < 0 || isNaN(stock) || stock < 0) {
 alert('아이템명, 가격, 재고를 입력해 주세요.');
@@ -4880,7 +5207,8 @@ return;
 runSave(this, '저장 중...', function() {
 return Promise.all([
 file ? readAndCompressImage(file, 700, 0.85) : Promise.resolve(''),
-modalFile ? readAndCompressImage(modalFile, 1400, 0.90) : Promise.resolve('')
+modalFile ? readAndCompressImage(modalFile, 1400, 0.90) : Promise.resolve(''),
+modal2File ? readAndCompressImage(modal2File, 1400, 0.90) : Promise.resolve('')
 ]).catch(function(err) {
 var imgErr = new Error(err && err.message ? err.message : '이미지 처리 실패');
 imgErr.isImageError = true;
@@ -4896,7 +5224,7 @@ price: price,
 stock: stock,
 sale: normalizeSaleRate(document.getElementById('editSale').value)
 });
-return saveItemRecord(updated, imgs[0] || '', removeImage, imgs[1] || '', removeModalImage).then(function(saved) { return saved; });
+return saveItemRecord(updated, imgs[0] || '', removeImage, imgs[1] || '', removeModalImage, undefined, imgs[2] || '', removeModalImage2).then(function(saved) { return saved; });
 });
 }, function(updated) {
 upsertItemLocal(updated);
@@ -4925,6 +5253,10 @@ delete imageLoading[delId];
 delete modalImageCache[delId];
 delete modalImageCacheVer[delId];
 delete modalImageLoading[delId];
+delete modalImage2Cache[delId];
+delete modalImage2CacheVer[delId];
+delete modalImage2Loading[delId];
+delete r2FailedModal2Ids[delId];
 closeAdminItemModal();
 renderAdmin();
 renderShop();
@@ -5002,6 +5334,8 @@ var fileInput = document.getElementById('pImage');
 var file = fileInput.files && fileInput.files[0];
 var modalFileInput = document.getElementById('pModalImage');
 var modalFile = modalFileInput.files && modalFileInput.files[0];
+var modal2FileInput = document.getElementById('pModalImage2');
+var modal2File = modal2FileInput && modal2FileInput.files && modal2FileInput.files[0];
 
 if (!name || rawPrice === '' || rawStock === '' || isNaN(price) || price < 0 || isNaN(stock) || stock < 0) {
 alert('아이템명, 가격, 재고를 입력해 주세요.');
@@ -5011,7 +5345,8 @@ return;
 runSave(this, '등록 중...', function() {
 return Promise.all([
 file ? readAndCompressImage(file, 700, 0.85) : Promise.resolve(''),
-modalFile ? readAndCompressImage(modalFile, 1400, 0.90) : Promise.resolve('')
+modalFile ? readAndCompressImage(modalFile, 1400, 0.90) : Promise.resolve(''),
+modal2File ? readAndCompressImage(modal2File, 1400, 0.90) : Promise.resolve('')
 ]).catch(function(err) {
 var imgErr = new Error(err && err.message ? err.message : '이미지 처리 실패');
 imgErr.isImageError = true;
@@ -5031,12 +5366,12 @@ stock: stock,
 sale: 0,
 created: Date.now()
 };
-return saveItemRecord(newItem, imgs[0] || '', false, imgs[1] || '', false).then(function(saved) { return saved; });
+return saveItemRecord(newItem, imgs[0] || '', false, imgs[1] || '', false, undefined, imgs[2] || '', false).then(function(saved) { return saved; });
 });
 }, function(newItem) {
 upsertItemLocal(newItem);
 currentPage = 1;
-['pName','pPrice','pStock','pImage','pModalImage'].forEach(function(id){ document.getElementById(id).value = ''; });
+['pName','pPrice','pStock','pImage','pModalImage','pModalImage2'].forEach(function(id){ document.getElementById(id).value = ''; });
 var pGrade = document.getElementById('pGrade');
 pGrade.value = 'SR';
 syncSelectButton(pGrade);
@@ -5276,6 +5611,17 @@ function validateBulkEntries(rawList, imageFiles, allowOrderFallback) {
       }
     }
 
+    /* v27: 상세 사진 2(선택) — modalImage2DataUrl 만 허용(형식은 modalImageDataUrl 과 동일). */
+    var modal2DataUrlRaw = raw.modalImage2DataUrl;
+    var modal2DataUrl = '';
+    if (modal2DataUrlRaw !== undefined && modal2DataUrlRaw !== null && !(typeof modal2DataUrlRaw === 'string' && modal2DataUrlRaw.trim() === '')) {
+      if (typeof modal2DataUrlRaw !== 'string' || !isBulkImageDataUrl(modal2DataUrlRaw.trim())) {
+        errors.push(entryLabel + ': modalImage2DataUrl 형식 오류 — data:image/(webp|jpeg|png|gif);base64,... 형식의 이미지 Data URL만 사용할 수 있어요. (SVG·javascript:·다른 MIME·base64 누락은 사용 불가)');
+      } else {
+        modal2DataUrl = modal2DataUrlRaw.trim();
+      }
+    }
+
     var type = (raw.type === '가구' || category === '가구') ? '가구' : '아이템';
     var cat = type === '가구' ? '가구' : category;
     entries.push({
@@ -5292,7 +5638,8 @@ function validateBulkEntries(rawList, imageFiles, allowOrderFallback) {
       thumbFile: thumbFile,
       modalFileObj: modalFileObj,
       thumbDataUrl: imageDataUrl,
-      modalDataUrl: modalDataUrl
+      modalDataUrl: modalDataUrl,
+      modal2DataUrl: modal2DataUrl
     });
   }
 
@@ -5360,7 +5707,8 @@ function renderBulkPreview(result) {
         '<span class="bulk-preview-no">' + e.no + '</span>' +
         '<span class="bulk-preview-name">' + esc(e.name) + '</span>' +
         '<span class="bulk-preview-meta">' + esc(e.grade) + ' · ' + esc(e.cat) + ' · ' + esc(formatPrice(e.price)) + ' · 재고 ' + e.stock + ' · ' + (e.thumbDataUrl ? '[Data URL]' : '[파일: ' + esc(e.file) + ']') +
-        (e.modalDataUrl ? ' / 상세 [Data URL]' : (e.modalFile ? ' / 상세 [파일: ' + esc(e.modalFile) + ']' : '')) + '</span>' +
+        (e.modalDataUrl ? ' / 상세 [Data URL]' : (e.modalFile ? ' / 상세 [파일: ' + esc(e.modalFile) + ']' : '')) +
+        (e.modal2DataUrl ? ' / 상세2 [Data URL]' : '') + '</span>' +
         '</div>';
     });
     html += '</div>';
@@ -5423,7 +5771,8 @@ function runBulkPreview() {
 function prepareBulkEntry(entry) {
   var thumbPromise = entry.thumbDataUrl ? Promise.resolve(entry.thumbDataUrl) : readAndCompressImage(entry.thumbFile, 700, 0.85);
   var modalPromise = entry.modalDataUrl ? Promise.resolve(entry.modalDataUrl) : (entry.modalFileObj ? readAndCompressImage(entry.modalFileObj, 1400, 0.90) : Promise.resolve(''));
-  return Promise.all([thumbPromise, modalPromise]).catch(function(err) {
+  var modal2Promise = entry.modal2DataUrl ? Promise.resolve(entry.modal2DataUrl) : Promise.resolve('');
+  return Promise.all([thumbPromise, modalPromise, modal2Promise]).catch(function(err) {
     var imgErr = new Error(err && err.message ? err.message : '이미지 처리 실패');
     imgErr.isImageError = true;
     throw imgErr;
@@ -5440,7 +5789,7 @@ function prepareBulkEntry(entry) {
       created: Date.now()
     };
     if (entry.desc) newItem.desc = entry.desc;
-    return { entry: entry, item: newItem, thumbDataUrl: imgs[0] || '', modalDataUrl: imgs[1] || '' };
+    return { entry: entry, item: newItem, thumbDataUrl: imgs[0] || '', modalDataUrl: imgs[1] || '', modal2DataUrl: imgs[2] || '' };
   });
 }
 
@@ -5448,7 +5797,7 @@ function prepareBulkEntry(entry) {
    - r2PreResult(선택): startBulkRegister 에서 미리 배치 업로드한 R2 결과를 넘기면 다시 업로드하지 않는다. */
 function processBulkEntry(entry, r2PreResult) {
   return prepareBulkEntry(entry).then(function(prep) {
-    return saveItemRecord(prep.item, prep.thumbDataUrl, false, prep.modalDataUrl, false, r2PreResult).then(function(saved) { return saved; });
+    return saveItemRecord(prep.item, prep.thumbDataUrl, false, prep.modalDataUrl, false, r2PreResult, prep.modal2DataUrl, false).then(function(saved) { return saved; });
   });
 }
 
@@ -5543,7 +5892,7 @@ function startBulkRegister() {
       updateBulkProgressUi(no, total, prep.item.name);
       var p;
       try {
-        p = saveItemRecord(prep.item, prep.thumbDataUrl, false, prep.modalDataUrl, false, r2res);
+        p = saveItemRecord(prep.item, prep.thumbDataUrl, false, prep.modalDataUrl, false, r2res, prep.modal2DataUrl, false);
       } catch (e) {
         p = Promise.reject(e);
       }
@@ -5559,8 +5908,10 @@ function startBulkRegister() {
       var uploadOps = [];
       prepared.forEach(function(prep, i) {
         prep.imgVer = Date.now() + i;
+        prep.imgVer2 = prep.imgVer;
         if (prep.thumbDataUrl) uploadOps.push({ id: prep.item.id, kind: 'thumb', dataUrl: prep.thumbDataUrl, imgVer: prep.imgVer });
         if (prep.modalDataUrl) uploadOps.push({ id: prep.item.id, kind: 'modal', dataUrl: prep.modalDataUrl, imgVer: prep.imgVer });
+        if (prep.modal2DataUrl) uploadOps.push({ id: prep.item.id, kind: 'modal2', dataUrl: prep.modal2DataUrl, imgVer: prep.imgVer2 });
       });
       if (uploadOps.length && txtEl) txtEl.textContent = 'R2 업로드 중… ' + uploadOps.length + '장';
       return uploadOps.length ? r2UploadImages(uploadOps) : Promise.resolve(null);
@@ -5662,8 +6013,9 @@ if (bulkAllowOrderFallbackEl) bulkAllowOrderFallbackEl.onchange = function() { i
 /* ===== 관리자: 기존 상품 사진 일괄 채우기 (JSON 목록 → 기존 상품 매칭 → 1건씩 순차 부분 저장) =====
  * - 관리자 로그인(logged === true)·상품 목록 로딩 완료(itemsLoaded === true) 상태에서만 실행한다.
  * - 매칭: id(최우선 정확 일치) 또는 name + category + grade(정확 일치, 사진 없는 항목 hasImage !== true 우선).
- * - 갱신 필드(최소 1개): imageDataUrl(허용 MIME webp|jpeg|png|gif Data URL), modalImageDataUrl(같은 검증), stock(0 이상 정수).
+ * - 갱신 필드(최소 1개): imageDataUrl(허용 MIME webp|jpeg|png|gif Data URL), modalImageDataUrl(같은 검증), modalImage2DataUrl(v27: 상세 사진 2, 같은 검증), stock(0 이상 정수).
  * - 갱신 경로: imageDataUrl → items/{id}/hasImage=true + itemImages/{id}, modalImageDataUrl → items/{id}/hasModalImage=true + itemModalImages/{id},
+ *   modalImage2DataUrl → items/{id}/hasModalImage2=true + items/{id}/r2m2 또는 itemModalImages/{id}_2 + items/{id}/imgVer2(v27),
  *   stock → items/{id}/stock. 기존 name·price·cat·grade·sale·created·desc 는 절대 건드리지 않는다.
  * - 1건씩 순차(rootRef.update() 부분 저장)로 적용하고, 어느 한 건이라도 실패하면 즉시 중단한다. */
 var bulkFillState = {
@@ -5761,7 +6113,7 @@ function validateBulkFillEntries(rawList, items) {
     if (rawName) entryLabel = no + '번 항목(' + rawName + ')';
     else if (rawId) entryLabel = no + '번 항목(id: ' + rawId + ')';
 
-    /* 변경 필드 검증: imageDataUrl · modalImageDataUrl · stock 중 최소 1개 이상 필수 */
+    /* 변경 필드 검증: imageDataUrl · modalImageDataUrl · modalImage2DataUrl · stock 중 최소 1개 이상 필수 */
     var hasAnyField = false;
     var imageDataUrlRaw = raw.imageDataUrl;
     var imageDataUrl = '';
@@ -5783,6 +6135,17 @@ function validateBulkFillEntries(rawList, items) {
         modalImageDataUrl = modalRaw.trim();
       }
     }
+    /* v27: 상세 사진 2 (선택) */
+    var modal2Raw = raw.modalImage2DataUrl;
+    var modalImage2DataUrl = '';
+    if (modal2Raw !== undefined && modal2Raw !== null && !(typeof modal2Raw === 'string' && modal2Raw.trim() === '')) {
+      hasAnyField = true;
+      if (typeof modal2Raw !== 'string' || !isBulkImageDataUrl(modal2Raw.trim())) {
+        errors.push(entryLabel + ': modalImage2DataUrl 형식 오류 — data:image/(webp|jpeg|png|gif);base64,... 형식의 이미지 Data URL만 사용할 수 있어요. (SVG·javascript:·다른 MIME·base64 누락은 사용 불가)');
+      } else {
+        modalImage2DataUrl = modal2Raw.trim();
+      }
+    }
     var stockRaw = raw.stock;
     var stock = null;
     if (stockRaw !== undefined && stockRaw !== null && !(typeof stockRaw === 'string' && stockRaw.trim() === '')) {
@@ -5793,7 +6156,7 @@ function validateBulkFillEntries(rawList, items) {
       }
     }
     if (!hasAnyField) {
-      errors.push(entryLabel + ': 변경할 항목이 없어요 — imageDataUrl·modalImageDataUrl·stock 중 최소 1개를 넣어 주세요.');
+      errors.push(entryLabel + ': 변경할 항목이 없어요 — imageDataUrl·modalImageDataUrl·modalImage2DataUrl·stock 중 최소 1개를 넣어 주세요.');
     }
 
     /* 매칭: id 최우선, 없으면 name + category + grade */
@@ -5861,6 +6224,7 @@ function validateBulkFillEntries(rawList, items) {
       matchMode: matchMode,
       imageDataUrl: imageDataUrl,
       modalImageDataUrl: modalImageDataUrl,
+      modalImage2DataUrl: modalImage2DataUrl,
       stock: stock
     });
   }
@@ -5885,7 +6249,8 @@ function renderBulkFillPreview(result) {
     result.entries.forEach(function(e) {
       var changes = [];
       if (e.imageDataUrl) changes.push('카드 사진');
-      if (e.modalImageDataUrl) changes.push('상세 사진');
+      if (e.modalImageDataUrl) changes.push('상세 사진 1');
+      if (e.modalImage2DataUrl) changes.push('상세 사진 2');
       if (e.stock !== null) changes.push('재고 ' + e.stock);
       html += '<div class="bulk-preview-row">' +
         '<span class="bulk-preview-no">' + e.no + '</span>' +
@@ -5960,12 +6325,15 @@ function runBulkFillPreview() {
         R2 실패 → 기존 itemImages/{id}·itemModalImages/{id} 저장으로 폴백. */
 function buildBulkFillUpdates(entry, r2res) {
   var id = entry.id;
+  var m2Id = String(id) + '_2';
   var updates = {};
   var now = 0;
   var thumbUp = (r2res && r2res.uploaded) ? r2res.uploaded[r2UploadEntryKey(id, 'thumb')] : null;
   var modalUp = (r2res && r2res.uploaded) ? r2res.uploaded[r2UploadEntryKey(id, 'modal')] : null;
+  var modal2Up = (r2res && r2res.uploaded) ? r2res.uploaded[r2UploadEntryKey(id, 'modal2')] : null;
   entry.__r2t = null;
   entry.__r2m = null;
+  entry.__r2m2 = null;
   if (entry.imageDataUrl) {
     now = now || entry.__imgVer || Date.now();
     updates['items/' + id + '/hasImage'] = true;
@@ -5988,12 +6356,27 @@ function buildBulkFillUpdates(entry, r2res) {
       updates['items/' + id + '/r2m'] = null;
     }
   }
+  /* v27: 상세 사진 2 — 자체 버전 items/{id}/imgVer2 (썸네일·상세1 의 imgVer 는 건드리지 않는다) */
+  if (entry.modalImage2DataUrl) {
+    var now2 = entry.__imgVer || Date.now();
+    updates['items/' + id + '/hasModalImage2'] = true;
+    if (modal2Up) {
+      updates['items/' + id + '/r2m2'] = modal2Up.key;
+      entry.__r2m2 = modal2Up.key;
+    } else {
+      updates['itemModalImages/' + m2Id] = entry.modalImage2DataUrl;
+      updates['items/' + id + '/r2m2'] = null;
+    }
+    updates['items/' + id + '/imgVer2'] = (modal2Up && modal2Up.imgVer) || now2;
+    entry.__imgVer2 = updates['items/' + id + '/imgVer2'];
+  }
   if (now) {
     updates['items/' + id + '/imgVer'] = (thumbUp && thumbUp.imgVer) || (modalUp && modalUp.imgVer) || now;
     entry.__imgVer = updates['items/' + id + '/imgVer'];
   } else {
     entry.__imgVer = getItemImgVer(findItem(id));
   }
+  if (!entry.__imgVer2) entry.__imgVer2 = getItemModal2ImgVer(findItem(id));
   if (entry.stock !== null && entry.stock !== undefined) {
     updates['items/' + id + '/stock'] = entry.stock;
   }
@@ -6002,7 +6385,9 @@ function buildBulkFillUpdates(entry, r2res) {
 
 function applyBulkFillLocal(entry) {
   var id = entry.id;
+  var m2Id = String(id) + '_2';
   var ver = (entry.__imgVer !== undefined) ? entry.__imgVer : getItemImgVer(findItem(id));
+  var ver2 = (entry.__imgVer2 !== undefined) ? entry.__imgVer2 : getItemModal2ImgVer(findItem(id));
   if (entry.imageDataUrl) {
     if (entry.__r2t) {
       delete imageCache[id];
@@ -6031,6 +6416,20 @@ function applyBulkFillLocal(entry) {
   } else if (Object.prototype.hasOwnProperty.call(modalImageCache, id)) {
     modalImageCacheVer[id] = ver;
   }
+  if (entry.modalImage2DataUrl) {
+    if (entry.__r2m2) {
+      delete modalImage2Cache[id];
+      delete modalImage2CacheVer[id];
+      imgIdbDelete('modals', m2Id);
+      delete r2FailedModal2Ids[id];
+    } else {
+      modalImage2Cache[id] = entry.modalImage2DataUrl;
+      modalImage2CacheVer[id] = ver2;
+      imgIdbPut('modals', m2Id, entry.modalImage2DataUrl, ver2);
+    }
+  } else if (Object.prototype.hasOwnProperty.call(modalImage2Cache, id)) {
+    modalImage2CacheVer[id] = ver2;
+  }
   for (var i = 0; i < data.items.length; i++) {
     var it = data.items[i];
     if (!it || String(it.id) !== String(id)) continue;
@@ -6041,6 +6440,11 @@ function applyBulkFillLocal(entry) {
     if (entry.modalImageDataUrl) {
       it.hasModalImage = true;
       if (entry.__r2m) it.r2m = entry.__r2m; else delete it.r2m;
+    }
+    if (entry.modalImage2DataUrl) {
+      it.hasModalImage2 = true;
+      if (entry.__r2m2) it.r2m2 = entry.__r2m2; else delete it.r2m2;
+      it.imgVer2 = ver2;
     }
     if (entry.imageDataUrl || entry.modalImageDataUrl) it.imgVer = ver;
     if (entry.stock !== null && entry.stock !== undefined) it.stock = entry.stock;
@@ -6119,10 +6523,11 @@ function startBulkFill() {
        성공 항목은 items/{id}/r2t·r2m 만, 실패 항목은 기존 itemImages·itemModalImages 로 폴백. */
     var uploadOps = [];
     entries.forEach(function(entry) {
-      if (entry.imageDataUrl || entry.modalImageDataUrl) {
+      if (entry.imageDataUrl || entry.modalImageDataUrl || entry.modalImage2DataUrl) {
         entry.__imgVer = Date.now();
         if (entry.imageDataUrl) uploadOps.push({ id: entry.id, kind: 'thumb', dataUrl: entry.imageDataUrl, imgVer: entry.__imgVer });
         if (entry.modalImageDataUrl) uploadOps.push({ id: entry.id, kind: 'modal', dataUrl: entry.modalImageDataUrl, imgVer: entry.__imgVer });
+        if (entry.modalImage2DataUrl) uploadOps.push({ id: entry.id, kind: 'modal2', dataUrl: entry.modalImage2DataUrl, imgVer: entry.__imgVer });
       } else {
         entry.__imgVer = getItemImgVer(findItem(entry.id));
       }
