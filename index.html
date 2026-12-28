@@ -2779,15 +2779,161 @@ throw err;
 
 /* ===== itemImages 사진 분리 (하위 호환: 기존 it.image 가 있으면 그대로 사용) =====
  * - items/{id}.image 가 있으면 바로 사용(미분리 상품).
- * - 없고 hasImage === true 면 현재 화면에 보이는 상품만 itemImages/{id} 에서 once('value') 로 비동기 로드 → imageCache 저장. */
+ * - 없고 hasImage === true 면 R2 manifest 에 있으면 R2 공개 URL 로 바로 표시(v21), 아니면 현재 화면에 보이는 상품만 itemImages/{id} 에서 once('value') 로 비동기 로드 → imageCache 저장. */
 function safeImgKey(id) {
 return String(id == null ? '' : id).replace(/[^A-Za-z0-9_-]/g, '_');
+}
+
+/* ===== Cloudflare R2 사진 우선 로드 (v21) =====
+ * - 페이지 로드 시 R2 공개 버킷의 manifest(상품 id → R2 파일 경로)를 1회 불러, 어느 상품 사진이 어느 R2 파일인지 미리 안다.
+ *   · r2.dev 공개 버킷은 CORS 헤더가 없어 fetch(manifest.json) 는 브라우저에서 차단되므로,
+ *     같은 데이터를 script 로 감싼 manifest.js(window.__SG_R2_MANIFEST__)를 <script> 태그로 1회 읽는다(CORS 불필요).
+ *     manifest.json 도 버킷 루트에 함께 올려 두어 URL 로 바로 읽을 수 있다.
+ * - manifest.items[id] 가 있고 items[id].imgVer 가 manifest 의 v 이하이면 → R2 공개 URL 을 <img src> 에 직접 연결
+ *   (Firebase itemImages·itemModalImages 요청 0회, 브라우저 캐시 1년 + Cloudflare CDN).
+ * - manifest 로드 실패·타임아웃, manifest 에 없는 신규 상품, imgVer 가 manifest v 보다 큰(이관 후 사진 교체·삭제) 상품,
+ *   R2 <img> 로드 실패(onerror) → 기존 Firebase itemImages + IndexedDB 30일 캐시 경로로 조용히 폴백한다.
+ * - 비밀키 없음: 공개 Base URL 만 사용한다. */
+var R2_PUBLIC_BASE = 'https://pub-d214c1053cf8496d904fd66cfea174ae.r2.dev';
+var R2_MANIFEST_TIMEOUT_MS = 4000;
+var r2Manifest = null;
+var r2ManifestPromise = null;
+var r2ManifestSettled = false;
+var r2FailedIds = {};
+var r2FailedModalIds = {};
+
+function loadR2Manifest() {
+if (r2ManifestPromise) return r2ManifestPromise;
+r2ManifestPromise = new Promise(function(resolve) {
+var done = false;
+var timer = null;
+var scriptEl = null;
+var finish = function(val) {
+if (done) return;
+done = true;
+r2ManifestSettled = true;
+if (timer) clearTimeout(timer);
+try { if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl); } catch (e) {}
+resolve(val || null);
+};
+var apply = function(json) {
+if (done) return;
+if (!json || typeof json !== 'object' || !json.items || typeof json.items !== 'object') { finish(null); return; }
+done = true;
+r2ManifestSettled = true;
+if (timer) clearTimeout(timer);
+try { if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl); } catch (e) {}
+r2Manifest = json;
+resolve(r2Manifest);
+try {
+if (itemsLoaded) {
+renderShop();
+if (ordersLoaded) renderOrders();
+if (logged) renderAdmin();
+}
+try { if (activeOrderItemId) refreshOpenOrderModalSummary(activeOrderItemId); } catch (e) {}
+} catch (e) {}
+};
+timer = setTimeout(function() { finish(null); }, R2_MANIFEST_TIMEOUT_MS);
+try {
+if (typeof document === 'undefined' || !document.createElement) { finish(null); return; }
+scriptEl = document.createElement('script');
+scriptEl.src = R2_PUBLIC_BASE + '/manifest.js';
+scriptEl.async = true;
+scriptEl.onload = function() {
+var json = null;
+try { json = window.__SG_R2_MANIFEST__ || null; } catch (e) {}
+try { window.__SG_R2_MANIFEST__ = null; } catch (e) {}
+if (done) return;
+if (!json) { finish(null); return; }
+apply(json);
+};
+scriptEl.onerror = function() { finish(null); };
+(document.head || document.documentElement).appendChild(scriptEl);
+} catch (e) { finish(null); }
+});
+return r2ManifestPromise;
+}
+
+function getR2ManifestEntry(item, kind) {
+if (!item || !item.id || !r2Manifest || !r2Manifest.items) return null;
+var failedMap = (kind === 'modal') ? r2FailedModalIds : r2FailedIds;
+if (Object.prototype.hasOwnProperty.call(failedMap, item.id)) return null;
+var entry = r2Manifest.items[item.id];
+if (!entry || typeof entry !== 'object' || !entry.t) return null;
+/* 이관 이후 관리자 화면에서 사진이 새로 교체됐으면(Firebase imgVer 가 더 큼) 기존 Firebase 경로 */
+if (getItemImgVer(item) > (Number(entry.v) || 0)) return null;
+return entry;
+}
+
+function r2UrlFromKey(path) {
+if (!path) return '';
+return R2_PUBLIC_BASE + '/' + String(path).replace(/^\/+/, '');
+}
+
+/* R2 로 직접 보여 줄 썸네일·모달 URL (없으면 '' → 기존 Firebase 경로) */
+function getR2ThumbUrl(item) {
+if (!item || !item.hasImage || item.image) return '';
+var entry = getR2ManifestEntry(item, 'thumb');
+if (!entry) return '';
+return r2UrlFromKey(entry.t);
+}
+
+function getR2ModalUrl(item) {
+if (!item || !item.hasModalImage || item.modalImage) return '';
+var entry = getR2ManifestEntry(item, 'modal');
+if (!entry || !entry.m) return '';
+return r2UrlFromKey(entry.m);
+}
+
+/* R2 <img> 로드 실패(onerror) → 이 상품은 이후 Firebase 경로를 타게 표시하고, 지금 화면도 Firebase 에서 다시 채운다. */
+function handleR2ImageError(imgEl) {
+if (!imgEl || !imgEl.getAttribute) return;
+var itemId = imgEl.getAttribute('data-r2-id');
+if (!itemId) return;
+var kind = imgEl.getAttribute('data-r2-kind') || 'thumb';
+try {
+imgEl.removeAttribute('data-r2-id');
+imgEl.removeAttribute('data-r2-kind');
+} catch (e) {}
+if (kind === 'modal') {
+r2FailedModalIds[itemId] = true;
+delete modalImageCache[itemId];
+delete modalImageCacheVer[itemId];
+var modalItem = findItem(itemId);
+if (!modalItem || !modalItem.hasModalImage) return;
+loadItemModalImage(itemId).then(function(dataUrl) {
+if (dataUrl) refreshOpenOrderModalSummary(itemId);
+});
+return;
+}
+r2FailedIds[itemId] = true;
+try {
+var phId = imgEl.getAttribute('data-ph-id');
+var ph = phId ? document.getElementById(phId) : null;
+if (ph && ph.style) ph.style.display = '';
+if (ph && imgEl.classList && imgEl.classList.add) imgEl.classList.add('hidden');
+} catch (e) {}
+var item = findItem(itemId);
+if (!item || !item.hasImage) return;
+try { imgEl.setAttribute('data-img-id', safeImgKey(itemId)); } catch (e) {}
+loadItemImage(itemId).then(function(dataUrl) {
+if (dataUrl) {
+applyLoadedItemImage(itemId, dataUrl);
+} else {
+try { imgEl.style.display = 'none'; } catch (e) {}
+}
+});
 }
 
 function getItemImageSync(item) {
 if (!item) return '';
 if (item.image) return item.image;
-if (item.hasImage && imageCache[item.id]) return imageCache[item.id];
+if (item.hasImage) {
+var r2ThumbUrl = getR2ThumbUrl(item);
+if (r2ThumbUrl) return r2ThumbUrl;
+if (imageCache[item.id]) return imageCache[item.id];
+}
 return '';
 }
 
@@ -2797,7 +2943,11 @@ return '';
 function getItemModalImageSync(item) {
 if (!item) return '';
 if (item.modalImage) return item.modalImage;
-if (item.hasModalImage && modalImageCache[item.id]) return modalImageCache[item.id];
+if (item.hasModalImage) {
+var r2ModalUrl = getR2ModalUrl(item);
+if (r2ModalUrl) return r2ModalUrl;
+if (modalImageCache[item.id]) return modalImageCache[item.id];
+}
 return '';
 }
 
@@ -2807,6 +2957,11 @@ if (item.image) {
 return '<img src="' + item.image + '" alt="' + name + '"><div class="placeholder" style="display:none">🎁</div>';
 }
 if (item.hasImage) {
+var r2ThumbUrl = getR2ThumbUrl(item);
+if (r2ThumbUrl) {
+var r2key = safeImgKey(item.id);
+return '<img src="' + esc(r2ThumbUrl) + '" data-r2-id="' + esc(item.id) + '" data-r2-kind="thumb" data-ph-id="itemR2Ph_' + r2key + '" alt="' + name + '"><div class="placeholder" id="itemR2Ph_' + r2key + '" style="display:none">🎁</div>';
+}
 if (imageCache[item.id]) {
 return '<img src="' + imageCache[item.id] + '" alt="' + name + '"><div class="placeholder" style="display:none">🎁</div>';
 }
@@ -2828,6 +2983,13 @@ function loadItemImage(itemId) {
 if (!itemId) return Promise.resolve('');
 if (Object.prototype.hasOwnProperty.call(imageCache, itemId)) return Promise.resolve(imageCache[itemId] || '');
 if (imageLoading[itemId] && typeof imageLoading[itemId].then === 'function') return imageLoading[itemId];
+/* R2 manifest 확인 전에는 Firebase itemImages 를 읽지 않는다(잠시 기다렸다가 R2 대상이면 Firebase 0회로 R2 표시). */
+if (r2ManifestPromise && !r2ManifestSettled) {
+return r2ManifestPromise.then(function() {
+if (getR2ThumbUrl(findItem(itemId))) return '';
+return loadItemImage(itemId);
+});
+}
 var wantVer = getItemImgVer(findItem(itemId));
 var p = imgIdbGet('thumbs', itemId).then(function(rec) {
 if (Object.prototype.hasOwnProperty.call(imageCache, itemId)) return imageCache[itemId] || '';
@@ -2878,6 +3040,13 @@ function loadItemModalImage(itemId) {
 if (!itemId) return Promise.resolve('');
 if (Object.prototype.hasOwnProperty.call(modalImageCache, itemId)) return Promise.resolve(modalImageCache[itemId] || '');
 if (modalImageLoading[itemId] && typeof modalImageLoading[itemId].then === 'function') return modalImageLoading[itemId];
+/* R2 manifest 확인 전에는 Firebase itemModalImages 를 읽지 않는다. */
+if (r2ManifestPromise && !r2ManifestSettled) {
+return r2ManifestPromise.then(function() {
+if (getR2ModalUrl(findItem(itemId))) return '';
+return loadItemModalImage(itemId);
+});
+}
 var wantVer = getItemImgVer(findItem(itemId));
 var p = imgIdbGet('modals', itemId).then(function(rec) {
 if (Object.prototype.hasOwnProperty.call(modalImageCache, itemId)) return modalImageCache[itemId] || '';
@@ -2933,6 +3102,7 @@ for (var i = 0; i < pageList.length; i++) {
 var it = pageList[i];
 if (!it || !it.id) continue;
 if (it.image || !it.hasImage || Object.prototype.hasOwnProperty.call(imageCache, it.id)) continue;
+if (getR2ThumbUrl(it)) continue; /* R2 공개 URL 로 직접 로드 — Firebase itemImages 요청 0회 */
 loadItemImage(it.id);
 }
 }
@@ -2977,6 +3147,8 @@ var legacyImg = getOrderLegacyImage(o);
 if (legacyImg) return '<img class="order-thumb" src="' + legacyImg + '" alt="' + altName + '">';
 var iconChar = (o.itemId === DIAMOND_ITEM_ID ? '💎' : '🎁');
 if (!item || !item.id) return '<div class="order-thumb">' + iconChar + '</div>';
+var r2ThumbUrl = getR2ThumbUrl(item);
+if (r2ThumbUrl) return '<img class="order-thumb" src="' + esc(r2ThumbUrl) + '" data-r2-id="' + esc(item.id) + '" data-r2-kind="thumb" alt="' + altName + '">';
 var cachedImg = getItemImageSync(item);
 if (cachedImg) return '<img class="order-thumb" src="' + cachedImg + '" alt="' + altName + '">';
 if (!item.hasImage) return '<div class="order-thumb">' + iconChar + '</div>';
@@ -2993,18 +3165,23 @@ return '<img class="order-thumb hidden" data-img-id="' + imgKey + '" data-ph-id=
 
 function buildOrderModalImgsHtml(item) {
 var name = esc(item.name);
-var thumb = getItemImageSync(item);
-var modalSrc = getItemModalImageSync(item);
+var r2Thumb = getR2ThumbUrl(item);
+var r2Modal = getR2ModalUrl(item);
+var thumb = r2Thumb || getItemImageSync(item);
+var modalSrc = r2Modal || getItemModalImageSync(item);
+var thumbAttrs = r2Thumb ? ' data-r2-id="' + esc(item.id) + '" data-r2-kind="thumb"' : '';
+var modalAttrs = r2Modal ? ' data-r2-id="' + esc(item.id) + '" data-r2-kind="modal"' : '';
 if (thumb && modalSrc) {
 return '<div class="modal-imgs-row">' +
-'<img class="modal-summary-img" src="' + thumb + '" alt="' + name + ' 썸네일">' +
-'<img class="modal-summary-img" src="' + modalSrc + '" alt="' + name + ' 모달 사진">' +
+'<img class="modal-summary-img" src="' + (r2Thumb ? esc(thumb) : thumb) + '"' + thumbAttrs + ' alt="' + name + ' 썸네일">' +
+'<img class="modal-summary-img" src="' + (r2Modal ? esc(modalSrc) : modalSrc) + '"' + modalAttrs + ' alt="' + name + ' 모달 사진">' +
 '</div>';
 }
 if (thumb || modalSrc) {
 var singleSrc = thumb || modalSrc;
+var singleAttrs = thumb ? thumbAttrs : modalAttrs;
 return '<div class="modal-imgs-row single">' +
-'<img class="modal-summary-img" src="' + singleSrc + '" alt="' + name + '">' +
+'<img class="modal-summary-img" src="' + ((thumb && r2Thumb) || (!thumb && r2Modal) ? esc(singleSrc) : singleSrc) + '"' + singleAttrs + ' alt="' + name + '">' +
 '</div>';
 }
 if (item.hasImage) {
@@ -6151,6 +6328,16 @@ if (typeof renderVisitors === 'function') renderVisitors();
  * - 예전처럼 루트 전체를 한 번에 구독하지 않으며, 빈 DB로 오인한 자동 초기 저장도 제거했다.
  *   (라이브 DB에는 이미 상품이 가득하므로 어떤 경우에도 자동으로 쓰지 않는다.)
  */
+/* R2 manifest 를 페이지 로드 때 1회 요청하고, R2 <img> 로드 실패는 캡처 단계에서 받아 Firebase 로 폴백한다(error 는 버블되지 않음). */
+try {
+document.addEventListener('error', function(ev) {
+var t = ev && ev.target;
+if (!t || String(t.tagName || '').toUpperCase() !== 'IMG') return;
+if (t.getAttribute && t.getAttribute('data-r2-id')) handleR2ImageError(t);
+}, true);
+} catch (e) {}
+try { loadR2Manifest(); } catch (e) {}
+
 if (db && rootRef) {
 subscribeNode('notice', function(val) {
 data.notice = typeof val === 'string' ? val : '';
