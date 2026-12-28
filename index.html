@@ -215,7 +215,7 @@ flex-wrap:nowrap;
 display:flex;
 align-items:center;
 gap:6px;
-font-size:16px;
+font-size:17px;
 font-weight:bold;
 color:#1e3a5f;
 min-width:0;
@@ -234,9 +234,19 @@ font-weight:400;
 color:var(--ink);
 white-space:nowrap;
 }
-.diamond-stock-tag{
+.tag.diamond-stock-tag,
+.tag.ok.diamond-stock-tag,
+.tag.sold.diamond-stock-tag{
 white-space:nowrap;
+background:none;
+border:none;
+padding:0;
+border-radius:0;
+font-size:17px;
+font-weight:400;
 }
+.tag.ok.diamond-stock-tag{color:#b84a5e}
+.tag.sold.diamond-stock-tag{color:#5e6e85}
 .diamond-guide{
 margin-top:8px;
 padding:8px 10px;
@@ -855,7 +865,7 @@ background:var(--blue-mid);
 border:1.5px solid #b7d1fa;
 color:var(--ink);
 font-size:24px;
-font-weight:bold;
+font-weight:400;
 line-height:1;
 display:flex;
 align-items:center;
@@ -1554,7 +1564,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal">
 <div class="modal-head">
 <h3>💸 내가 지불할 금액 내역</h3>
-<button id="closeMyPayDetailModalBtn" type="button" class="modal-close">✕</button>
+<button id="closeMyPayDetailModalBtn" type="button" class="modal-close">X</button>
 </div>
 <div id="myPayDetailList" class="buyer-detail-list"></div>
 <div class="modal-total">
@@ -1569,7 +1579,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal">
 <div class="modal-head">
 <h3 id="buyerDetailTitle">구매 대기자 상세</h3>
-<button id="closeBuyerDetailModalBtn" type="button" class="modal-close">✕</button>
+<button id="closeBuyerDetailModalBtn" type="button" class="modal-close">X</button>
 </div>
 <div id="buyerDetailList" class="buyer-detail-list"></div>
 <div class="modal-total">
@@ -1584,7 +1594,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal">
 <div class="modal-head">
 <h3 id="nickModalAdminTrigger" style="user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:default">🐾 구매자 닉네임 입력</h3>
-<button id="closeBuyerNickModalBtn" type="button" class="modal-close hidden">✕</button>
+<button id="closeBuyerNickModalBtn" type="button" class="modal-close hidden">X</button>
 </div>
 <div class="formgrid">
 <input id="buyerNickInput" class="wide" placeholder="예: 설기#005" maxlength="30">
@@ -1597,7 +1607,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal">
 <div class="modal-head">
 <h3>📢 공지사항</h3>
-<button id="closeNoticeModalBtn" type="button" class="modal-close">✕</button>
+<button id="closeNoticeModalBtn" type="button" class="modal-close">X</button>
 </div>
 <div id="noticeViewBox" class="notice-popup-body"></div>
 <div id="noticeEditBox" class="hidden">
@@ -1613,7 +1623,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal">
 <div class="modal-head">
 <h3>아이템 등록</h3>
-<button id="closeRegisterModalBtn" type="button" class="modal-close">✕</button>
+<button id="closeRegisterModalBtn" type="button" class="modal-close">X</button>
 </div>
 <div class="formgrid">
 <input id="pName" class="wide" placeholder="아이템명">
@@ -1655,7 +1665,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal">
 <div class="modal-head">
 <h3>구매 신청</h3>
-<button id="closeModalBtn" type="button" class="modal-close">✕</button>
+<button id="closeModalBtn" type="button" class="modal-close">X</button>
 </div>
 <div id="modalSummary" class="modal-summary"></div>
 <div id="modalItemDesc" class="modal-item-desc hidden"></div>
@@ -1682,7 +1692,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal">
 <div class="modal-head">
 <h3>구매 신청</h3>
-<button id="closeDiamondModalBtn" type="button" class="modal-close">✕</button>
+<button id="closeDiamondModalBtn" type="button" class="modal-close">X</button>
 </div>
 <div id="diamondModalSummary" class="modal-summary"></div>
 <div class="order-input-row">
@@ -1707,7 +1717,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal">
 <div class="modal-head">
 <h3>💎 다이아 설정</h3>
-<button id="closeDiamondAdminModalBtn" type="button" class="modal-close">✕</button>
+<button id="closeDiamondAdminModalBtn" type="button" class="modal-close">X</button>
 </div>
 <div class="formgrid">
 <input id="diamondNameInput" class="wide" placeholder="판매 이름 (예: 다이아)" maxlength="40">
@@ -1729,7 +1739,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal">
 <div class="modal-head">
 <h3>아이템 수정 / 관리</h3>
-<button id="closeAdminItemModalBtn" type="button" class="modal-close">✕</button>
+<button id="closeAdminItemModalBtn" type="button" class="modal-close">X</button>
 </div>
 <div class="formgrid">
 <div class="wide">
@@ -1806,7 +1816,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal" style="max-width:620px">
 <div class="modal-head">
 <h3>📦 상품 일괄 등록</h3>
-<button id="closeBulkRegisterModalBtn" type="button" class="modal-close">✕</button>
+<button id="closeBulkRegisterModalBtn" type="button" class="modal-close">X</button>
 </div>
 <div class="muted bulk-guide">JSON 목록의 <b>file</b> 이름과 선택한 이미지 파일 이름을 <b>정확히</b> 매칭해 상품을 1건씩 순서대로 등록해요. <b>name·category·grade</b>는 필수, 사진은 <b>file</b> 또는 <b>imageDataUrl</b> 중 하나만 지정해요(둘 다 넣으면 오류). <b>price</b>(기본 1)·<b>stock</b>(기본 1)·<b>desc</b>(기본 "")·<b>modalFile</b>·<b>modalImageDataUrl</b>(상세 1)·<b>modalImage2DataUrl</b>(상세 2)은 선택이에요.<br><b>.json</b> 파일 1개만으로도 <b>imageDataUrl</b>(<code>data:image/webp;base64,...</code> — webp·jpeg·png·gif만)을 넣어 이미지 파일 첨부 없이 등록할 수 있어요. 목록이 커지니 <b>20~30건 단위</b>로 나눠 올리는 걸 권장해요.</div>
 <div class="formgrid">
@@ -1842,7 +1852,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal" style="max-width:620px">
 <div class="modal-head">
 <h3>🖼️ 기존 상품 사진 일괄 채우기</h3>
-<button id="closeBulkFillModalBtn" type="button" class="modal-close">✕</button>
+<button id="closeBulkFillModalBtn" type="button" class="modal-close">X</button>
 </div>
 <div class="muted bulk-guide">JSON 배열로 <b>이미 등록된 상품</b>을 찾아 <b>imageDataUrl</b>(카드 사진)·<b>modalImageDataUrl</b>(상세 사진 1)·<b>modalImage2DataUrl</b>(상세 사진 2)·<b>stock</b>(재고)만 1건씩 순서대로 채워요. 매칭은 <b>id</b>(최우선 정확 일치) 또는 <b>name + category + grade</b>(정확 일치, 사진 없는 상품 <b>hasImage !== true</b> 우선)로 해요. 변경 필드는 최소 1개 이상 필요하고, 사진은 <code>data:image/webp;base64,...</code>(webp·jpeg·png·gif만)만 허용해요. <b>name·price·cat·grade·sale·created·desc는 바꾸지 않아요.</b> 목록이 커지니 <b>20~30건 단위</b>로 나눠 적용하는 걸 권장해요.</div>
 <div class="formgrid">
@@ -1875,7 +1885,7 @@ input[type="file"]::-webkit-file-upload-button{
 
 <!-- 주문 모달 사진 클릭 시 크게 보기 라이트박스 -->
 <div id="imgLightbox" class="lightbox-backdrop hidden" role="dialog" aria-modal="true" aria-label="사진 크게 보기">
-<button id="imgLightboxCloseBtn" type="button" class="lightbox-close" aria-label="닫기">✕</button>
+<button id="imgLightboxCloseBtn" type="button" class="lightbox-close" aria-label="닫기">X</button>
 <img id="imgLightboxImg" class="lightbox-img" alt="">
 </div>
 
