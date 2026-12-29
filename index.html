@@ -1989,6 +1989,7 @@ buyerNick = String(localStorage.getItem(BUYER_NICK_KEY) || '').trim();
 var currentType = '아이템';
 var currentView = 'shop';
 var currentPage = 1;
+var pageBeforeSearch = null;
 var activeOrderItemId = null;
 var activeAdminItemId = null;
 var activeBuyerDetailNick = '';
@@ -4159,6 +4160,7 @@ if (itemType === '아이템' || itemType === '가구') {
 currentType = itemType;
 }
 currentPage = 1;
+pageBeforeSearch = null;
 
 document.getElementById('shopSection').classList.toggle('hidden', viewName !== 'shop');
 document.getElementById('ordersSection').classList.toggle('hidden', viewName !== 'orders');
@@ -5179,11 +5181,21 @@ bindSecretAdminTrigger(document.getElementById('secretAdminTrigger'));
 bindSecretAdminTrigger(document.getElementById('nickModalAdminTrigger'));
 })();
 
-document.getElementById('search').oninput = function() { currentPage = 1; renderShop(); };
-document.getElementById('categoryFilter').onchange = function() { syncSelectButton(this); currentPage = 1; renderShop(); };
-document.getElementById('gradeFilter').onchange = function() { syncSelectButton(this); currentPage = 1; renderShop(); };
-document.getElementById('statusFilter').onchange = function() { syncSelectButton(this); currentPage = 1; renderShop(); };
-document.getElementById('sortFilter').onchange = function() { syncSelectButton(this); currentPage = 1; renderShop(); };
+document.getElementById('search').oninput = function() {
+var q = (this.value || '').trim();
+if (q) {
+if (pageBeforeSearch === null) pageBeforeSearch = currentPage;
+currentPage = 1;
+} else if (pageBeforeSearch !== null) {
+currentPage = pageBeforeSearch;
+pageBeforeSearch = null;
+}
+renderShop();
+};
+document.getElementById('categoryFilter').onchange = function() { syncSelectButton(this); currentPage = 1; pageBeforeSearch = null; renderShop(); };
+document.getElementById('gradeFilter').onchange = function() { syncSelectButton(this); currentPage = 1; pageBeforeSearch = null; renderShop(); };
+document.getElementById('statusFilter').onchange = function() { syncSelectButton(this); currentPage = 1; pageBeforeSearch = null; renderShop(); };
+document.getElementById('sortFilter').onchange = function() { syncSelectButton(this); currentPage = 1; pageBeforeSearch = null; renderShop(); };
 
 document.getElementById('paginationBar').onclick = function(e) {
 var btn = e.target && e.target.closest ? e.target.closest('[data-page], [data-page-jump]') : null;
