@@ -2998,6 +2998,7 @@ else r2DeleteImages(id, 'modal');
 if (deleteModal2R2) r2DeleteImages(m2Id, 'modal');
 /* 지금 열려 있는 구매 모달이 이 상품이면 요약(사진 포함)을 즉시 다시 그린다. */
 try { refreshOpenOrderModalSummary(id); } catch (e) {}
+bumpItemsVer();
 return payload;
 }, function(err) {
 if (hasCached) {
@@ -3043,6 +3044,7 @@ delete r2FailedModal2Ids[id];
 r2DeleteImages(id, 'all');
 /* v27: 상세 사진 2 는 R2 manifest "{id}_2" 에 있으므로 kind:'modal' 로 따로 삭제한다. */
 r2DeleteImages(m2Id, 'modal');
+bumpItemsVer();
 }, function(err) {
 throw err;
 });
@@ -4030,6 +4032,8 @@ if (logged) {
 closeMyPayDetailModal();
 closeBuyerNickModal();
 if (!wasLogged) startVisitorsSubscription();
+/* v40-1: 관리자가 로그인하면 캐시 적중(itemsVer 감시) 상태여도 items 전체 실시간 구독으로 전환한다. */
+if (!itemsSubscribed) { try { subscribeItemsV40(); } catch (e) {} }
 } else {
 closeRegisterModal();
 closeBuyerDetailModal();
@@ -6758,6 +6762,7 @@ function startBulkFill() {
       return p.then(function() {
         okCount = no;
         applyBulkFillLocal(entry);
+        bumpItemsVer();
         setBulkFillProgressBar(okCount, total);
         return next(idx + 1, r2res);
       });
@@ -6867,6 +6872,7 @@ document.getElementById('orderTotalPrice').textContent = formatPrice(getEffectiv
 
 document.getElementById('submitOrderBtn').onclick = function() {
 if (isOrderPreviewMode) return;
+if (isSaving || orderVerifying) return;
 var item = findItem(activeOrderItemId);
 var currentStock = item ? Math.max(0, parseInt(item.stock, 10) || 0) : 0;
 if (!item || item.hidden || currentStock < 1) { closeOrderModal(); return; }
@@ -6879,8 +6885,70 @@ alert('닉네임 뒤에 #번호를 함께 입력해 주세요. (예: 설기#005)
 return;
 }
 if (!qty || qty < 1 || qty > currentStock) { alert('구매 수량을 확인해 주세요. (최대 ' + currentStock + '개)'); return; }
-if (isSaving) return;
 
+var btn = this;
+var itemId = item.id;
+var localUnitPrice = getEffectiveUnitPrice(item);
+/* v40-1: 주문 직전 서버의 최신 items/{id} 1건(약 200B)을 확인한다.
+ * 캐시/구독이 잠깐 낡았어도 품절·숨김·가격 변경된 상품을 그대로 주문하는 사고를 막는다. */
+orderVerifying = true;
+setBusy(btn, true, '확인 중...');
+fetchLatestItemForOrder(itemId).then(function(freshItem) {
+orderVerifying = false;
+setBusy(btn, false);
+/* 확인하는 사이 모달이 닫혔거나 다른 상품으로 바뀌었으면 진행하지 않는다. */
+if (isOrderPreviewMode || activeOrderItemId !== itemId) return;
+if (!freshItem) {
+data.items = data.items.filter(function(x) { return !x || String(x.id) !== String(itemId); });
+try { renderShop(); renderOrders(); if (logged) renderAdmin(); } catch (e) {}
+try { scheduleItemsCacheSave(); } catch (e) {}
+closeOrderModal();
+alert('앗, 방금 판매가 끝난 상품이에요.');
+return;
+}
+var freshSaved = null;
+try { freshSaved = upsertShopItemFromChange(itemId, freshItem); } catch (e) { freshSaved = freshItem; }
+if (freshSaved) { try { syncImageCacheVersions([freshSaved]); } catch (e) {} }
+try { renderShop(); renderOrders(); if (logged) renderAdmin(); } catch (e) {}
+try { scheduleItemsCacheSave(); } catch (e) {}
+var freshNow = findItem(itemId) || freshSaved || item;
+var freshStock = freshNow ? Math.max(0, parseInt(freshNow.stock, 10) || 0) : 0;
+if (freshNow && freshNow.hidden) {
+closeOrderModal();
+alert('판매가 중지된 상품이에요.');
+return;
+}
+if (freshStock < 1) {
+closeOrderModal();
+alert('방금 품절된 상품이에요.');
+return;
+}
+var freshUnitPrice = getEffectiveUnitPrice(freshNow);
+if (freshStock < qty) {
+try {
+renderOrderModalSummary(freshNow);
+populateOrderQtyOptions(freshStock);
+var totalEl1 = document.getElementById('orderTotalPrice');
+if (totalEl1) totalEl1.textContent = formatPrice(freshUnitPrice * Math.min(qty, freshStock));
+} catch (e) {}
+alert('재고가 ' + freshStock + '개로 바뀌었어요. 수량을 다시 확인해 주세요.');
+return;
+}
+if (freshUnitPrice !== localUnitPrice) {
+try {
+renderOrderModalSummary(freshNow);
+populateOrderQtyOptions(freshStock);
+var totalEl2 = document.getElementById('orderTotalPrice');
+if (totalEl2) totalEl2.textContent = formatPrice(freshUnitPrice * qty);
+} catch (e) {}
+alert('가격이 ' + formatPrice(freshUnitPrice) + '으로 바뀌었어요. 확인 후 다시 신청해 주세요.');
+return;
+}
+
+/* 서버 확인 통과 — 기존 주문 흐름 그대로 진행 */
+item = freshNow;
+currentStock = freshStock;
+var unitPrice = freshUnitPrice;
 buyerNick = nick;
 try {
 localStorage.setItem(BUYER_NICK_KEY, buyerNick);
@@ -6889,7 +6957,6 @@ syncBuyerNickButton();
 
 var now = new Date();
 var stamp = formatStamp(now);
-var unitPrice = getEffectiveUnitPrice(item);
 var totalPrice = unitPrice * qty;
 var prevStock = item.stock;
 var nextStock = Math.max(0, currentStock - qty);
@@ -6916,9 +6983,10 @@ var orderUpdates = {};
 orderUpdates['orders/' + newOrder.id] = stripUndefined(newOrder);
 orderUpdates['items/' + item.id + '/stock'] = nextStock;
 
-runSave(this, '신청 중...', function() {
+runSave(btn, '신청 중...', function() {
 return updateRoot(orderUpdates);
 }, function() {
+bumpItemsVer();
 closeOrderModal();
 renderShop();
 renderOrders();
@@ -6931,6 +6999,11 @@ if (curOrderItem) curOrderItem.stock = prevStock;
 renderShop();
 renderOrders();
 alertSaveFail(err);
+});
+}, function(err) {
+orderVerifying = false;
+setBusy(btn, false);
+alert('상품 정보를 확인하지 못했어요. ' + saveErrorText(err) + '\n잠시 후 다시 시도해 주세요.');
 });
 };
 
@@ -7001,6 +7074,7 @@ runSave(t, '', function() {
 return updateRoot(doneUpdates);
 }, function() {
 removeOrderInlineImagesLocal(doneOrder);
+if (doneItem && doneItemStockChanged) bumpItemsVer();
 renderShop(); renderAdmin(); renderOrders();
 alert('주문 완료 처리됐어요!');
 }, function(err) {
@@ -7044,6 +7118,7 @@ runSave(t, '', function() {
 return updateRoot(cancelUpdates);
 }, function() {
 removeOrderInlineImagesLocal(o);
+if (it) bumpItemsVer();
 renderShop(); renderDiamond(); renderAdmin(); renderOrders();
 alert('주문이 취소되고 재고가 복구됐어요!');
 }, function(err) {
@@ -7094,6 +7169,7 @@ runSave(t, '', function() {
 return updateRoot(buyerCancelUpdates);
 }, function() {
 removeOrderInlineImagesLocal(targetOrder);
+if (bItem) bumpItemsVer();
 renderShop(); renderDiamond(); renderOrders();
 alert('주문이 취소되고 재고가 복구됐어요.');
 }, function(err) {
@@ -7140,6 +7216,422 @@ return function() {};
 }
 
 /*
+ * v40: items 구독 최적화 + 로컬 캐시(재방문 시 280KB 재다운로드 방지).
+ * [A] 구독 최적화 — 초기 1회만 전체를 받고(once 'value'), 이후에는 바뀐 상품 1건만 child_added / child_changed / child_removed 로 받는다.
+ *   - 예전 subscribeNode('items') 는 on('value') 라서 상품 1건만 수정해도 콜백이 통째로 돌며 toArray(1,296건) 재구성·
+ *     syncImageCacheVersions(1,296건)·renderShop 전체를 매번 다시 했다.
+ *   - once('value') 와 child_* 리스너는 같은 items ref(쿼리 옵션 없음)에 같은 시점에 등록하므로 SDK 가 같은 쿼리 캐시를 공유한다.
+ *   - 초기 응답에서는 Firebase 가 기존 자식 수만큼 child_added 를 먼저 발화한 뒤 value 를 준다. 그래서 itemsInitialReady 이전의
+ *     child_* 이벤트는 렌더하지 않고 itemsInitEvents 에 도착 순서대로 모아 두었다가, once('value') 스냅샷을 data.items 에 세팅한
+ *     직후에 그대로 덮어써서(추가/수정/삭제) 어느 순서로 오더라도 누락·중복 0건이 된다.
+ *   - 변경분 1건은 syncImageCacheVersions(그 1건) 뒤 50ms 디바운스로 renderShop·renderOrders·renderAdmin 을 한 번만 호출한다.
+ * [B] 로컬 캐시 — 상품 목록을 localStorage(sgshop_items_cache_v1)에 저장해 두고 재방문 때
+ *   1) 캐시가 있으면 곧바로 캐시로 먼저 그린다(즉시 표시).
+ *   2) 서버의 itemsVer(약 15B 숫자 타임스탬프)만 값싸게 구독해 캐시 버전과 같고 TTL(24시간) 이내면 items(약 280KB)를 다시 받지 않는다.
+ *      itemsVer 가 바뀌면 그때 전체(items)를 다시 받아 갱신하고, 이후부터는 [A] 실시간 child_* 구독으로 들어간다.
+ *   3) itemsVer 읽기/쓰기가 안 되면(규칙에 itemsVer 노드가 아직 없음) 조용히 기존 [A] 전체 구독으로 폴백한다.
+ *      → 이 경우 캐시는 '즉시 그리기'용으로만 쓰이고 데이터는 항상 서버에서 새로 받으므로 불일치가 없다.
+ *   4) itemsVer 는 items 를 바꾸는 모든 저장(관리자 등록·수정·삭제·일괄 채우기, 손님 주문 재고 차감, 주문 완료·취소) 뒤에
+ *      bumpItemsVer() 로 갱신한다. 이 쓰기는 실패해도 기존 저장·주문에 영향을 주지 않는다(fire-and-forget).
+ *   5) 캐시가 낡은 채로 주문하는 사고를 막기 위해 submitOrderBtn 은 주문 직전 서버의 items/{id}(약 200B)를 1회 확인한다.
+ * [C] itemsVer 규칙 — 사용자가 Firebase 콘솔에 한 블록 추가하면 [B] 의 280KB 절감이 켜진다(database.rules.with-itemsVer.json):
+ *     "itemsVer": { ".read": true, ".write": "newData.isNumber() && newData.val() >= 0" }
+ *     (itemsVer 노드·규칙이 없어도 index.html 은 100% 정상 동작하며, 캐시로 즉시 그리기만 하고 전체를 다시 받는다.)
+ */
+var itemsInitialReady = false;
+var itemsInitEvents = [];
+var itemsRenderTimer = null;
+var itemsKeyToId = {};
+var itemsSubscribed = false;
+var itemsVerWatchStop = null;
+var orderVerifying = false;
+
+var ITEMS_VER_PATH = 'itemsVer';
+var ITEMS_CACHE_KEY = 'sgshop_items_cache_v1';
+var ITEMS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+var ITEMS_CACHE_SAVE_DELAY_MS = 800;
+var ITEMS_CACHE_MAX_CHARS = 1500000;
+var itemsCacheVer = null;
+var itemsCacheTimer = null;
+var itemsCacheDisabled = false;
+var itemsCacheActive = false;
+var itemsCacheFromHit = false;
+
+function normalizeShopItemEntry(key, it) {
+if (!it || typeof it !== 'object') return null;
+var obj = Object.assign({}, it);
+obj.grade = normalizeGrade(obj.grade);
+obj.sale = normalizeSaleRate(obj.sale);
+if (obj.id == null || obj.id === '') obj.id = String(key == null ? '' : key);
+return obj;
+}
+
+function findShopItemIndex(key, item) {
+var keyStr = key == null ? '' : String(key);
+var itemId = (item && item.id != null) ? String(item.id) : '';
+var mappedId = Object.prototype.hasOwnProperty.call(itemsKeyToId, keyStr) ? String(itemsKeyToId[keyStr]) : '';
+for (var i = 0; i < data.items.length; i++) {
+var x = data.items[i];
+if (!x) continue;
+var xid = x.id != null ? String(x.id) : '';
+if (itemId && xid === itemId) return i;
+if (keyStr && xid === keyStr) return i;
+if (mappedId && xid === mappedId) return i;
+}
+return -1;
+}
+
+function upsertShopItemFromChange(key, raw) {
+var item = normalizeShopItemEntry(key, raw);
+if (!item) return null;
+var idx = findShopItemIndex(key, item);
+if (idx >= 0) data.items[idx] = item;
+else data.items.push(item);
+if (key != null && key !== '') itemsKeyToId[String(key)] = String(item.id);
+return item;
+}
+
+function removeShopItemFromChange(key) {
+var keyStr = key == null ? '' : String(key);
+var mappedId = Object.prototype.hasOwnProperty.call(itemsKeyToId, keyStr) ? String(itemsKeyToId[keyStr]) : '';
+var before = data.items.length;
+data.items = data.items.filter(function(x) {
+if (!x) return false;
+var xid = x.id != null ? String(x.id) : '';
+if (keyStr && xid === keyStr) return false;
+if (mappedId && xid === mappedId) return false;
+return true;
+});
+if (Object.prototype.hasOwnProperty.call(itemsKeyToId, keyStr)) delete itemsKeyToId[keyStr];
+return data.items.length !== before;
+}
+
+function scheduleItemsRender() {
+if (itemsRenderTimer) clearTimeout(itemsRenderTimer);
+itemsRenderTimer = setTimeout(function() {
+itemsRenderTimer = null;
+try {
+renderShop();
+renderOrders();
+if (logged) renderAdmin();
+} catch (e) {
+console.error('DB 노드 처리 오류(items):', e);
+}
+}, 50);
+}
+
+/* ===== v40-1: items 로컬 캐시(localStorage) · itemsVer(약 15B) 버전 확인 ===== */
+function parseItemsVerValue(snap) {
+var v = snap ? snap.val() : null;
+if (typeof v === 'number' && isFinite(v) && v > 0) return v;
+return null;
+}
+
+function readItemsCache() {
+try {
+if (typeof localStorage === 'undefined' || !localStorage) return null;
+var raw = localStorage.getItem(ITEMS_CACHE_KEY);
+if (!raw) return null;
+var obj = JSON.parse(raw);
+if (!obj || obj.v !== 1 || !Array.isArray(obj.items) || !obj.items.length) return null;
+return obj;
+} catch (e) {
+return null;
+}
+}
+
+function clearItemsCacheStorage() {
+try { if (typeof localStorage !== 'undefined' && localStorage) localStorage.removeItem(ITEMS_CACHE_KEY); } catch (e) {}
+}
+
+function saveItemsCacheNow() {
+if (itemsCacheDisabled) return;
+try {
+if (!data.items || !data.items.length) return;
+if (typeof localStorage === 'undefined' || !localStorage) return;
+var payload = { v: 1, ver: (typeof itemsCacheVer === 'number' && itemsCacheVer > 0) ? itemsCacheVer : null, savedAt: Date.now(), items: data.items };
+var str = JSON.stringify(payload);
+if (!str || str.length > ITEMS_CACHE_MAX_CHARS) { itemsCacheDisabled = true; clearItemsCacheStorage(); return; }
+try {
+localStorage.setItem(ITEMS_CACHE_KEY, str);
+} catch (e1) {
+/* QuotaExceededError 등: 기존 캐시를 지우고 한 번 더 시도, 그래도 실패하면 이번 세션은 캐시 저장을 끈다. */
+try { localStorage.removeItem(ITEMS_CACHE_KEY); } catch (e2) {}
+try {
+localStorage.setItem(ITEMS_CACHE_KEY, str);
+} catch (e3) {
+itemsCacheDisabled = true;
+clearItemsCacheStorage();
+}
+}
+} catch (e) {
+itemsCacheDisabled = true;
+}
+}
+
+function scheduleItemsCacheSave() {
+if (itemsCacheDisabled) return;
+if (itemsCacheTimer) clearTimeout(itemsCacheTimer);
+itemsCacheTimer = setTimeout(function() {
+itemsCacheTimer = null;
+saveItemsCacheNow();
+}, ITEMS_CACHE_SAVE_DELAY_MS);
+}
+
+/* 페이지를 떠날 때 아직 저장 못 한 캐시 변경이 있으면 바로 저장한다. */
+function flushItemsCacheSave() {
+if (!itemsCacheTimer) return;
+clearTimeout(itemsCacheTimer);
+itemsCacheTimer = null;
+saveItemsCacheNow();
+}
+try { window.addEventListener('pagehide', flushItemsCacheSave); } catch (e) {}
+
+/* items 를 바꾸는 모든 저장 뒤에 itemsVer 를 새 타임스탬프로 갱신한다(약 15B).
+ * 규칙에 itemsVer 쓰기 권한이 없으면 조용히 무시된다 — 기존 저장·주문은 이미 성공한 상태라 영향 없음. */
+function bumpItemsVer() {
+try {
+if (!rootRef) return;
+var verRef = rootRef.child(ITEMS_VER_PATH);
+var p = verRef.set(Date.now());
+if (p && typeof p.then === 'function') p.then(null, function() {});
+} catch (e) {}
+}
+
+/* 주문 직전 서버의 최신 상품 1건(items/{id}, 약 200B)만 읽어 온다. 실패·타임아웃은 reject. */
+function fetchLatestItemForOrder(itemId) {
+return new Promise(function(resolve, reject) {
+if (!rootRef || itemId == null) { reject(new Error('Firebase에 연결되지 않았어요.')); return; }
+var settled = false;
+var timer = setTimeout(function() {
+if (settled) return;
+settled = true;
+reject(new Error('상품 정보 확인 시간이 초과됐어요.'));
+}, 8000);
+try {
+rootRef.child('items/' + itemId).once('value', function(snap) {
+if (settled) return;
+settled = true;
+clearTimeout(timer);
+var v = snap ? snap.val() : null;
+if (!v || typeof v !== 'object') { resolve(null); return; }
+resolve(normalizeShopItemEntry(itemId, v));
+}, function(err) {
+if (settled) return;
+settled = true;
+clearTimeout(timer);
+reject(err || new Error('상품 정보를 확인하지 못했어요.'));
+});
+} catch (e) {
+if (settled) return;
+settled = true;
+clearTimeout(timer);
+reject(e);
+}
+});
+}
+
+/* 캐시 적중(itemsVer 일치) 중일 때 itemsVer 만 구독해 두고, 버전이 바뀌면 전체(items)를 다시 받는다. */
+function watchItemsVerForCache(cached) {
+try {
+var verRef = rootRef.child(ITEMS_VER_PATH);
+} catch (e) { return false; }
+var stopped = false;
+var decided = false;
+var handleVal = null;
+var handleErr = null;
+var stop = function() {
+if (stopped) return;
+stopped = true;
+try { verRef.off('value', handleVal); } catch (e) {}
+if (itemsVerWatchStop === stop) itemsVerWatchStop = null;
+};
+handleVal = function(snap) {
+if (stopped) return;
+var v = parseItemsVerValue(snap);
+if (!decided) {
+decided = true;
+var ttlOk = !!(cached && cached.savedAt && (Date.now() - Number(cached.savedAt)) <= ITEMS_CACHE_TTL_MS);
+if (v && v > 0 && cached && cached.ver === v && ttlOk) {
+/* 캐시 적중 확정 — items 는 받지 않고 이 itemsVer 리스너만 유지한다. */
+itemsCacheVer = v;
+itemsCacheActive = true;
+itemsCacheFromHit = true;
+return;
+}
+/* 버전 불일치·TTL 만료·버전 없음 → 기존 v40 전체 구독으로 간다. */
+stop();
+if (!itemsSubscribed) subscribeItemsV40();
+return;
+}
+/* 적중 이후: 버전이 바뀌면 전체(items)를 다시 받는다. */
+if (v && itemsCacheVer === v) return;
+stop();
+if (!itemsSubscribed) subscribeItemsV40();
+};
+handleErr = function(err) {
+/* itemsVer 읽기 권한 없음(규칙 미반영) → 기존 v40 전체 구독으로 폴백 */
+if (!decided) decided = true;
+stop();
+if (!itemsSubscribed) subscribeItemsV40();
+};
+itemsVerWatchStop = stop;
+try {
+verRef.on('value', handleVal, handleErr);
+} catch (e) {
+stop();
+return false;
+}
+return true;
+}
+
+/* 페이지 시작 — 캐시가 있으면 먼저 즉시 그리고 itemsVer 로 적중을 확인한다. */
+function startItemsFlow() {
+var cached = readItemsCache();
+var painted = false;
+if (cached) {
+var arr = [];
+for (var i = 0; i < cached.items.length; i++) {
+var rawIt = cached.items[i];
+var it = normalizeShopItemEntry(rawIt && rawIt.id != null ? rawIt.id : '', rawIt);
+if (it) arr.push(it);
+}
+if (arr.length) {
+data.items = arr;
+itemsKeyToId = {};
+for (var k = 0; k < arr.length; k++) { if (arr[k].id != null && arr[k].id !== '') itemsKeyToId[String(arr[k].id)] = String(arr[k].id); }
+itemsCacheActive = true;
+itemsCacheVer = (typeof cached.ver === 'number' && cached.ver > 0) ? cached.ver : null;
+itemsLoaded = true;
+try { syncImageCacheVersions(data.items); } catch (e) {}
+renderShop();
+renderOrders();
+if (logged) renderAdmin();
+painted = true;
+}
+}
+if (painted && !logged && cached) {
+if (watchItemsVerForCache(cached)) return;
+}
+subscribeItemsV40();
+}
+
+function applyItemsInitialSnapshot(snap) {
+var loaded = [];
+itemsKeyToId = {};
+try {
+if (snap && typeof snap.forEach === 'function') {
+snap.forEach(function(childSnap) {
+var key = (childSnap && childSnap.key != null) ? String(childSnap.key) : '';
+var item = normalizeShopItemEntry(key, childSnap ? childSnap.val() : null);
+if (!item) return;
+loaded.push(item);
+if (key) itemsKeyToId[key] = String(item.id);
+});
+}
+} catch (e) {
+console.error('DB 노드 처리 오류(items):', e);
+}
+data.items = loaded;
+/* once 스냅샷보다 먼저(또는 사이에) 도착한 child_* 이벤트를 도착 순서대로 덮어쓴다. */
+var buffered = itemsInitEvents;
+itemsInitEvents = [];
+for (var i = 0; i < buffered.length; i++) {
+var ev = buffered[i];
+if (!ev) continue;
+try {
+if (ev.type === 'remove') removeShopItemFromChange(ev.key);
+else upsertShopItemFromChange(ev.key, ev.val);
+} catch (e2) {
+console.error('DB 노드 처리 오류(items):', e2);
+}
+}
+itemsInitialReady = true;
+itemsLoaded = true;
+try { syncImageCacheVersions(data.items); } catch (e) {}
+renderShop();
+renderOrders();
+if (logged) renderAdmin();
+itemsCacheActive = true;
+scheduleItemsCacheSave();
+}
+
+function subscribeItemsV40() {
+if (itemsSubscribed) return;
+itemsSubscribed = true;
+if (itemsVerWatchStop) { try { itemsVerWatchStop(); } catch (e) {} }
+try {
+var itemsRef = rootRef.child('items');
+var handleError = function(err) {
+console.error('DB 구독 실패(items):', err);
+};
+/* child_added 와 child_changed 는 같은 처리(키/id 기준 교체 또는 추가)로 합친다. */
+var handleChildUpsert = function(snap) {
+var key = (snap && snap.key != null) ? String(snap.key) : '';
+var val = snap ? snap.val() : null;
+if (!itemsInitialReady) {
+itemsInitEvents.push({ type: 'upsert', key: key, val: val });
+return;
+}
+var item = null;
+try {
+item = upsertShopItemFromChange(key, val);
+} catch (e) {
+console.error('DB 노드 처리 오류(items):', e);
+return;
+}
+if (!item) return;
+try { syncImageCacheVersions([item]); } catch (e) {}
+scheduleItemsRender();
+scheduleItemsCacheSave();
+};
+var handleChildRemoved = function(snap) {
+var key = (snap && snap.key != null) ? String(snap.key) : '';
+if (!itemsInitialReady) {
+itemsInitEvents.push({ type: 'remove', key: key });
+return;
+}
+var removed = false;
+try {
+removed = removeShopItemFromChange(key);
+} catch (e) {
+console.error('DB 노드 처리 오류(items):', e);
+return;
+}
+if (removed) { scheduleItemsRender(); scheduleItemsCacheSave(); }
+};
+/* v40-1: itemsVer 를 먼저 1회 읽어(약 15B) 이 시점의 버전을 캐시에 기록할 버전으로 잡는다.
+ *  - 읽기 실패(규칙에 itemsVer 없음) → null 로 두고 기존처럼 전체 구독만 한다(캐시는 즉시 그리기용).
+ *  - 성공했는데 값이 없으면(아직 한 번도 안 쓰임) 지금 시각으로 기준점을 한 번 만들어 둔다(쓰기 권한 있을 때만 성공). */
+try {
+var verRef = rootRef.child(ITEMS_VER_PATH);
+verRef.once('value', function(snap) {
+var v = parseItemsVerValue(snap);
+if (v) { itemsCacheVer = v; scheduleItemsCacheSave(); return; }
+var seed = Date.now();
+try {
+var sp = verRef.set(seed);
+if (sp && typeof sp.then === 'function') sp.then(function() { itemsCacheVer = seed; scheduleItemsCacheSave(); }, function() {});
+} catch (e) {}
+}, function(err) {});
+} catch (e) {}
+/* 같은 ref 에 세 리스너와 once('value') 를 한 시점에 건다 → 같은 쿼리 캐시 공유(초기 전체 1회만 다운로드). */
+itemsRef.on('child_added', handleChildUpsert, handleError);
+itemsRef.on('child_changed', handleChildUpsert, handleError);
+itemsRef.on('child_removed', handleChildRemoved, handleError);
+itemsRef.once('value', function(snap) {
+try {
+applyItemsInitialSnapshot(snap);
+} catch (e) {
+console.error('DB 노드 처리 오류(items):', e);
+}
+}, handleError);
+} catch (e) {
+console.error('DB 연결 대기(items):', e);
+}
+}
+
+/*
  * visitors 구독은 관리자 로그인(logged === true)일 때만 시작한다.
  * DB 규칙에서 visitors 읽기를 관리자 전용으로 잠그므로 방문자는 아예 구독하지 않는다(permission_denied 방지).
  * 로그아웃하면 off() 로 구독을 해제한다.
@@ -7168,6 +7660,7 @@ if (typeof renderVisitors === 'function') renderVisitors();
  * - webhookUrl 은 v23부터 규칙상 관리자만 읽을 수 있어 아예 구독하지 않는다(브라우저에 웹훅 주소 미노출).
  * - 무거운 items 노드는 도착 전까지 itemsLoaded=false 로 "상품 불러오는 중…"을 보여주고,
  *   도착하면 itemsLoaded=true 로 전환해 renderShop()(관리자 모드면 renderAdmin())을 실행한다.
+ *   (v40부터 items 는 once('value') 초기 1회 + child_added/changed/removed 변경분 1건씩 구독 — subscribeItemsV40 참고)
  * - 예전처럼 루트 전체를 한 번에 구독하지 않으며, 빈 DB로 오인한 자동 초기 저장도 제거했다.
  *   (라이브 DB에는 이미 상품이 가득하므로 어떤 경우에도 자동으로 쓰지 않는다.)
  */
@@ -7207,19 +7700,9 @@ data.salesLog = toArray(val);
 renderSalesHistory();
 });
 /* visitors 는 관리자 로그인 후 startVisitorsSubscription() 에서만 구독한다(방문자는 구독 안 함). */
-subscribeNode('items', function(val) {
-data.items = toArray(val).map(function(it) {
-return Object.assign({}, it, {
-grade: normalizeGrade(it.grade),
-sale: normalizeSaleRate(it.sale)
-});
-});
-itemsLoaded = true;
-try { syncImageCacheVersions(data.items); } catch (e) {}
-renderShop();
-renderOrders();
-if (logged) renderAdmin();
-});
+/* v40: items 는 on('value') 전체 구독 대신 초기 1회 once('value') + child_* 변경분 1건씩 구독.
+ *      v40-1: 캐시가 있으면 캐시로 먼저 그린 뒤 itemsVer 로 적중 확인(startItemsFlow). */
+startItemsFlow();
 }
 
 fillCats();
