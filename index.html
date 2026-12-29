@@ -1116,6 +1116,14 @@ border-radius:999px;
 #adminItemModal .img-del-label{display:inline-flex;align-items:center;gap:5px;color:#b84a5e;font-size:13px;white-space:nowrap;cursor:pointer;margin:0}
 #adminItemModal .img-del-label input[type="checkbox"]{width:16px;height:16px;margin:0;padding:0;flex:none}
 #adminItemModal #editItemDesc{min-height:52px;padding:8px 11px}
+#adminItemModal .hide-item-row{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1.5px dashed var(--line);border-radius:12px;background:var(--blue-soft);color:var(--ink);font-size:13px;cursor:pointer;margin:0}
+#adminItemModal .hide-item-row input[type="checkbox"]{width:16px;height:16px;margin:0;padding:0;flex:none}
+.item.is-hidden{opacity:.6}
+.hidden-badge{position:absolute;top:8px;left:8px;z-index:3;padding:3px 8px;border-radius:999px;background:#4a5568;color:#fff;font-size:12px;line-height:1.2}
+.tag.hidden-tag{background:#edf2f7;color:#4a5568;border-color:#cbd5e0}
+#adminItemModal .modal-head-actions{display:flex;align-items:center;gap:6px}
+#previewCustomerBtn{width:auto;padding:4px 10px;background:var(--pink-soft,#ffe4ec);color:#b84a5e;border:1.5px solid var(--pink,#f3b2c3);border-radius:999px;font-size:13px}
+#orderModal.is-preview{z-index:120}
 .modal-summary{
 background:var(--blue-soft);
 border:1.5px solid var(--line);
@@ -1677,7 +1685,7 @@ input[type="file"]::-webkit-file-upload-button{
 <div id="orderModal" class="modal-backdrop hidden">
 <div class="modal">
 <div class="modal-head">
-<h3>구매 신청</h3>
+<h3 id="orderModalTitle">구매 신청</h3>
 <button id="closeModalBtn" type="button" class="modal-close">X</button>
 </div>
 <div id="modalSummary" class="modal-summary"></div>
@@ -1752,7 +1760,10 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="modal">
 <div class="modal-head">
 <h3>아이템 수정 / 관리</h3>
+<div class="modal-head-actions">
+<button id="previewCustomerBtn" type="button">미리보기</button>
 <button id="closeAdminItemModalBtn" type="button" class="modal-close">X</button>
+</div>
 </div>
 <div class="formgrid">
 <div class="wide">
@@ -1821,6 +1832,9 @@ input[type="file"]::-webkit-file-upload-button{
 <div class="wide">
 <label class="muted order-field-label" for="editItemDesc">상품 소개 (선택)</label>
 <textarea id="editItemDesc" rows="2" maxlength="500" placeholder="비우면 구매창에서 소개 칸이 숨겨져요"></textarea>
+</div>
+<div class="wide">
+<label class="hide-item-row"><input id="editHidden" type="checkbox"> 손님에게 숨김 (비매품·임시 보관)</label>
 </div>
 </div>
 <div class="flex" style="margin-top:14px">
@@ -2835,6 +2849,8 @@ if (uploadVer2 && img2Changed) {
 nextVer2 = uploadVer2;
 payload.imgVer2 = nextVer2;
 }
+if (item.hidden) payload.hidden = true;
+else delete payload.hidden;
 var updates = {};
 var clearThumbCache = false;
 var clearModalCache = false;
@@ -4600,6 +4616,7 @@ var status = document.getElementById('statusFilter').value;
 var sort = document.getElementById('sortFilter').value;
 
 var list = data.items.filter(function(x) {
+if (!logged && x.hidden) return false;
 var isSoldOut = Number(x.stock) <= 0;
 var matchStatus = !status || (status === 'soldout' ? isSoldOut : !isSoldOut);
 var itemGrade = normalizeGrade(x.grade);
@@ -4652,6 +4669,7 @@ var pageList = list.slice(start, start + ITEMS_PER_PAGE);
 
 document.getElementById('items').innerHTML = pageList.length ? pageList.map(function(x, idx) {
 var isSoldOut = Number(x.stock) <= 0;
+var isHidden = !!x.hidden;
 var itemGrade = normalizeGrade(x.grade);
 var gradeClass = getGradeBadgeClass(itemGrade);
 var saleRate = normalizeSaleRate(x.sale);
@@ -4666,8 +4684,9 @@ var priceBlockHtml = saleRate
 var saleInlineHtml = saleRate
 ? '<span class="sale-rate-inline">' + saleRate + '%↓</span>'
 : '';
-return '<article class="item' + (isSoldOut ? ' soldout' : '') + '"' + (clickable ? ' data-order-id="' + esc(x.id) + '"' : '') + delayStyle + '>' +
+return '<article class="item' + (isSoldOut ? ' soldout' : '') + (isHidden ? ' is-hidden' : '') + '"' + (clickable ? ' data-order-id="' + esc(x.id) + '"' : '') + delayStyle + '>' +
 '<div class="item-media">' +
+(isHidden ? '<div class="hidden-badge">숨김</div>' : '') +
 (saleRate ? '<div class="sale-ribbon-badge">SALE</div>' : '') +
 imgHtml +
 (isSoldOut ? '<div class="soldout-badge">판매 완료</div>' : '') +
@@ -4678,7 +4697,7 @@ imgHtml +
 '<span class="tag ' + gradeClass + '">' + esc(itemGrade) + '</span>' +
 '<span class="tag">' + esc(x.cat) + '</span>' +
 '</div>' +
-'<span class="tag ' + (isSoldOut ? 'sold' : 'ok') + '">' + (isSoldOut ? '판매 완료' : '판매중') + '</span>' +
+'<span class="tag ' + (isHidden ? 'hidden-tag' : (isSoldOut ? 'sold' : 'ok')) + '">' + (isHidden ? '숨김' : (isSoldOut ? '판매 완료' : '판매중')) + '</span>' +
 '</div>' +
 '<div class="item-title-row">' +
 '<h3>' + esc(x.name) + '</h3>' +
@@ -4975,6 +4994,8 @@ syncSelectButton(editSale);
 document.getElementById('editPrice').value = item.price;
 document.getElementById('editStock').value = item.stock;
 document.getElementById('editItemDesc').value = (typeof item.desc === 'string') ? item.desc : '';
+var editHiddenEl = document.getElementById('editHidden');
+if (editHiddenEl) editHiddenEl.checked = !!item.hidden;
 document.getElementById('editImage').value = '';
 document.getElementById('editModalImage').value = '';
 var editModalImage2InputEl = document.getElementById('editModalImage2');
@@ -4992,7 +5013,7 @@ if (item.hasModalImage2 && !getItemModalImage2Sync(item)) { try { loadItemModalI
 return;
 }
 var currentStock = Math.max(0, parseInt(item.stock, 10) || 0);
-if (currentStock < 1) return;
+if (item.hidden || currentStock < 1) return;
 activeOrderItemId = id;
 var saleRate = normalizeSaleRate(item.sale);
 var unitPrice = getEffectiveUnitPrice(item);
@@ -5008,9 +5029,83 @@ if (item.hasModalImage2 && !getItemModalImage2Sync(item)) loadItemModalImage2(it
 
 function closeOrderModal() {
 activeOrderItemId = null;
+isOrderPreviewMode = false;
+previewOrderItem = null;
+var om = document.getElementById('orderModal');
+if (om) om.classList.remove('is-preview');
+var titleEl = document.getElementById('orderModalTitle');
+if (titleEl) titleEl.textContent = '구매 신청';
+var qtyEl = document.getElementById('orderQty');
+if (qtyEl) { qtyEl.disabled = false; syncSelectButton(qtyEl); }
+var nickEl = document.getElementById('orderNick');
+if (nickEl) nickEl.disabled = false;
+var subBtn = document.getElementById('submitOrderBtn');
+if (subBtn) { subBtn.disabled = false; subBtn.textContent = '신청하기'; }
 var descEl = document.getElementById('modalItemDesc');
 if (descEl) { descEl.textContent = ''; descEl.classList.add('hidden'); }
-document.getElementById('orderModal').classList.add('hidden');
+if (om) om.classList.add('hidden');
+}
+
+var isOrderPreviewMode = false;
+var previewOrderItem = null;
+
+function openCustomerPreviewFromAdmin() {
+if (!activeAdminItemId) return;
+var base = findItem(activeAdminItemId);
+if (!base) return;
+var editNameEl = document.getElementById('editName');
+var editTypeEl = document.getElementById('editType');
+var editCatEl = document.getElementById('editCat');
+var editGradeEl = document.getElementById('editGrade');
+var editPriceEl = document.getElementById('editPrice');
+var editStockEl = document.getElementById('editStock');
+var editSaleEl = document.getElementById('editSale');
+var editDescEl = document.getElementById('editItemDesc');
+var t = (editTypeEl && editTypeEl.value) || base.type || '아이템';
+var draftPrice = editPriceEl && editPriceEl.value !== '' ? Math.max(0, Number(editPriceEl.value) || 0) : (Number(base.price) || 0);
+var draftStock = editStockEl && editStockEl.value !== '' ? Math.max(0, parseInt(editStockEl.value, 10) || 0) : Math.max(0, parseInt(base.stock, 10) || 0);
+var draftSale = editSaleEl ? normalizeSaleRate(editSaleEl.value) : normalizeSaleRate(base.sale);
+var draftDesc = editDescEl ? editDescEl.value : (typeof base.desc === 'string' ? base.desc : '');
+var item = Object.assign({}, base, {
+name: (editNameEl && editNameEl.value.trim()) ? editNameEl.value.trim() : (base.name || ''),
+type: t,
+cat: t === '가구' ? '가구' : ((editCatEl && editCatEl.value) || base.cat || ITEM_CATS[0]),
+grade: normalizeGrade((editGradeEl && editGradeEl.value) || base.grade),
+price: draftPrice,
+stock: draftStock,
+sale: draftSale,
+desc: draftDesc
+});
+isOrderPreviewMode = true;
+previewOrderItem = item;
+activeOrderItemId = item.id;
+var om = document.getElementById('orderModal');
+if (om) om.classList.add('is-preview');
+var titleEl = document.getElementById('orderModalTitle');
+if (titleEl) titleEl.textContent = draftStock < 1 ? '구매 신청 (품절 미리보기)' : '구매 신청 (미리보기)';
+renderOrderModalSummary(item);
+var qtyEl = document.getElementById('orderQty');
+if (draftStock < 1) {
+if (qtyEl) {
+qtyEl.innerHTML = '<option value="0">0 (품절)</option>';
+qtyEl.value = '0';
+qtyEl.disabled = true;
+syncSelectButton(qtyEl);
+}
+document.getElementById('orderTotalPrice').textContent = formatPrice(getEffectiveUnitPrice(item));
+} else {
+if (qtyEl) qtyEl.disabled = false;
+populateOrderQtyOptions(draftStock);
+document.getElementById('orderTotalPrice').textContent = formatPrice(getEffectiveUnitPrice(item));
+}
+var nickEl = document.getElementById('orderNick');
+if (nickEl) { nickEl.value = ''; nickEl.disabled = true; }
+var subBtn = document.getElementById('submitOrderBtn');
+if (subBtn) { subBtn.disabled = true; subBtn.textContent = '미리보기 중 (신청 불가)'; }
+if (om) om.classList.remove('hidden');
+if (item.hasImage && !getItemImageSync(item)) loadItemImage(item.id);
+if (item.hasModalImage && !getItemModalImageSync(item)) loadItemModalImage(item.id);
+if (item.hasModalImage2 && !getItemModalImage2Sync(item)) loadItemModalImage2(item.id);
 }
 
 /* ===== 주문 모달 사진 라이트박스: 이미 로드된 src(data URL)를 그대로 크게 보여 준다(추가 다운로드 0) ===== */
@@ -5244,6 +5339,8 @@ if (e.target === this) closeOrderModal();
 };
 
 document.getElementById('closeAdminItemModalBtn').onclick = closeAdminItemModal;
+var previewCustomerBtnEl = document.getElementById('previewCustomerBtn');
+if (previewCustomerBtnEl) previewCustomerBtnEl.onclick = openCustomerPreviewFromAdmin;
 document.getElementById('adminItemModal').onclick = function(e) {
 if (e.target === this) closeAdminItemModal();
 };
@@ -5287,6 +5384,8 @@ if (!item) return;
 var name = document.getElementById('editName').value.trim();
 var descInput = document.getElementById('editItemDesc');
 var desc = descInput ? descInput.value.trim() : '';
+var editHiddenCheckbox = document.getElementById('editHidden');
+var isHiddenChecked = !!(editHiddenCheckbox && editHiddenCheckbox.checked);
 var rawPrice = document.getElementById('editPrice').value;
 var rawStock = document.getElementById('editStock').value;
 var price = Number(rawPrice);
@@ -5328,7 +5427,8 @@ grade: normalizeGrade(document.getElementById('editGrade').value),
 price: price,
 stock: stock,
 sale: normalizeSaleRate(document.getElementById('editSale').value),
-desc: desc
+desc: desc,
+hidden: isHiddenChecked
 });
 return saveItemRecord(updated, imgs[0] || '', removeImage, imgs[1] || '', removeModalImage, undefined, imgs[2] || '', removeModalImage2).then(function(saved) { return saved; });
 });
@@ -6752,9 +6852,13 @@ if (bulkFillJsonFileEl) bulkFillJsonFileEl.onchange = function() {
 
 document.getElementById('orderQty').onchange = function() {
 syncSelectButton(this);
-var item = findItem(activeOrderItemId);
+var item = (isOrderPreviewMode && previewOrderItem) ? previewOrderItem : findItem(activeOrderItemId);
 if (!item) return;
 var maxStock = Math.max(0, parseInt(item.stock, 10) || 0);
+if (maxStock < 1) {
+document.getElementById('orderTotalPrice').textContent = formatPrice(getEffectiveUnitPrice(item));
+return;
+}
 var qty = Math.max(1, Math.min(maxStock, parseInt(this.value, 10) || 1));
 this.value = String(qty);
 syncSelectButton(this);
@@ -6762,9 +6866,10 @@ document.getElementById('orderTotalPrice').textContent = formatPrice(getEffectiv
 };
 
 document.getElementById('submitOrderBtn').onclick = function() {
+if (isOrderPreviewMode) return;
 var item = findItem(activeOrderItemId);
 var currentStock = item ? Math.max(0, parseInt(item.stock, 10) || 0) : 0;
-if (!item || currentStock < 1) { closeOrderModal(); return; }
+if (!item || item.hidden || currentStock < 1) { closeOrderModal(); return; }
 var orderNickEl = document.getElementById('orderNick');
 var nick = ((orderNickEl && orderNickEl.value) || '').trim() || buyerNick;
 var qty = parseInt(document.getElementById('orderQty').value, 10);
